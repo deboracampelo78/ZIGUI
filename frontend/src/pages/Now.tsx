@@ -1,6 +1,7 @@
 import type React from "react";
 import { useNavigate } from "react-router-dom";
 
+import Mascot from "../brand/Mascot";
 import ProFeature from "../components/ProFeature";
 import TopBar from "../components/TopBar";
 import { tap } from "../components/ui";
@@ -39,8 +40,13 @@ export default function Now() {
     <div className="screen">
       <TopBar />
       <main className="now">
-        <h1 className="now__title">Como você está agora?</h1>
-        <p className="muted">Escolha o que mais combina. Cada situação tem o seu próprio Pulso.</p>
+        <div className="now__hero">
+          <div>
+            <h1 className="now__title">Como você está agora?</h1>
+            <p className="muted">Escolha o que mais combina. Cada situação tem o seu próprio Pulso.</p>
+          </div>
+          <Mascot mood="calm" size={92} className="now__mascot" title="Zigui meditando" />
+        </div>
 
         <div className="now__row">
           <p className="counter counter--top" aria-live="polite">

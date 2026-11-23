@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { errorText } from "../api";
 import GoogleButton from "../session/GoogleButton";
 import { useAuth } from "../session/userSession";
+import Mascot from "../brand/Mascot";
 import { Avatar, PlanBadge } from "./ui";
 
 type SheetRequest = { kind: "account" } | { kind: "pro"; feature: string };
@@ -54,6 +55,7 @@ function Sheet({ children, onClose, label }: { children: ReactNode; onClose: () 
 function LoginPitch({ title, text, onDone }: { title: string; text: string; onDone: () => void }) {
   return (
     <>
+      <Mascot mood="calm" size={88} className="sheet__mascot" title="Zigui" />
       <h2 className="sheet__title">{title}</h2>
       <p className="muted">{text}</p>
       <GoogleButton onSuccess={onDone} />
@@ -128,6 +130,7 @@ function ProContent({ feature, onDone }: { feature: string; onDone: () => void }
   }
   return (
     <>
+      <Mascot mood="happy" size={88} className="sheet__mascot" title="Zigui comemorando" />
       <h2 className="sheet__title">Zigui Pro <PlanBadge plan="pro" /></h2>
       <p className="muted">
         O <strong>{feature}</strong> mostra quando e como você mais precisa de um respiro, a partir dos seus ZIGUIs.

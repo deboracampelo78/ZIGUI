@@ -45,7 +45,7 @@ html, body { margin: 0; }
 body {
   background: var(--bg);
   color: var(--text);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-family: "Nunito Variable", Nunito, ui-rounded, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   font-size: 16px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
@@ -73,7 +73,7 @@ input, textarea { font: inherit; color: var(--text); }
 
 /* ---------- Topo ---------- */
 .topbar { display: flex; align-items: center; justify-content: space-between; min-height: 48px; }
-.topbar__brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 800; letter-spacing: 0.02em; color: var(--primary); }
+.topbar__brand { display: inline-flex; align-items: center; gap: 8px; color: var(--primary); }
 .topbar__login, .topbar__account {
   display: inline-flex; align-items: center; gap: 8px;
   background: transparent; border: 1px solid var(--border); border-radius: 999px;
@@ -96,6 +96,12 @@ input, textarea { font: inherit; color: var(--text); }
 
 /* ---------- Tela inicial ---------- */
 .now { display: flex; flex-direction: column; gap: 12px; padding-top: 18px; flex: 1; }
+.now__hero { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.now__hero > div { display: flex; flex-direction: column; gap: 8px; }
+/* O mascote "respira" no ritmo do ZIGUI: 4s inspirando, 6s soltando. */
+.now__mascot { flex: none; margin-right: -6px; animation: zigui-breathe 10s ease-in-out infinite; transform-origin: 50% 80%; }
+@keyframes zigui-breathe { 0%, 100% { transform: scale(1); } 40% { transform: scale(1.07) translateY(-2px); } }
+.checkin__mascot, .sheet__mascot { align-self: center; animation: zigui-breathe 10s ease-in-out infinite; transform-origin: 50% 80%; }
 .now__title { font-size: clamp(1.75rem, 7vw, 2.25rem); font-weight: 800; line-height: 1.15; letter-spacing: -0.01em; }
 
 /* Botões em pílula, um ao lado do outro (quebram linha conforme a largura). */

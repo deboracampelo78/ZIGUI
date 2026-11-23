@@ -7,9 +7,11 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "icons": "pwa-assets-generator"
+    "icons": "pwa-assets-generator",
+    "brand": "esbuild scripts/export-brand.tsx --bundle --platform=node --jsx=automatic --packages=external --outfile=node_modules/.cache/export-brand.cjs --log-level=warning && node node_modules/.cache/export-brand.cjs && pwa-assets-generator"
   },
   "dependencies": {
+    "@fontsource-variable/nunito": "^5.3.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-router-dom": "^7.6.0"

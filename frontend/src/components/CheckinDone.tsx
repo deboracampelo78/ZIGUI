@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import type { ZiguiCheckin } from "../api";
+import Mascot from "../brand/Mascot";
 import { CHECKINS } from "../zigui";
 import { tap } from "./ui";
 
@@ -19,6 +20,7 @@ export default function CheckinDone({ onCheckin, again, note }: {
   if (!choice) {
     return (
       <section className="checkin">
+        <Mascot mood="breathe" size={112} className="checkin__mascot" title="Zigui respirando" />
         <h1 className="checkin__title">E agora, como está?</h1>
         <div className="checkin__options">
           {CHECKINS.map((c) => (
@@ -41,6 +43,12 @@ export default function CheckinDone({ onCheckin, again, note }: {
   }
   return (
     <section className="checkin">
+      <Mascot
+        mood={choice === "same" ? "calm" : "happy"}
+        size={128}
+        className="checkin__mascot"
+        title={choice === "same" ? "Zigui tranquilo" : "Zigui comemorando"}
+      />
       <p className="checkin__reply">{reply}</p>
       {note && <p className="checkin__note">{note}</p>}
       <button className="btn btn--block" onClick={() => navigate("/")}>Voltar ao início</button>

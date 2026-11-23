@@ -10,3 +10,6 @@ backups/
 node_modules/
 dist/
 dev-dist/
+
+# Configurações pessoais do Claude Code (não versionar)
+.claude/settings.local.json

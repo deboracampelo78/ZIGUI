@@ -1,3 +1,4 @@
+import { MascotFace, Wordmark } from "../brand/Mascot";
 import { useAuth } from "../session/userSession";
 import { useSheet } from "./Sheets";
 import { Avatar, PlanBadge } from "./ui";
@@ -10,7 +11,8 @@ export default function TopBar() {
   return (
     <header className="topbar">
       <span className="topbar__brand" aria-label="Zigui">
-        <ZigMark /> zigui
+        <MascotFace size={30} title="" />
+        <Wordmark height={22} />
       </span>
       {loading ? null : user ? (
         <button className="topbar__account" onClick={() => openSheet({ kind: "account" })} aria-label="Sua conta">
@@ -23,15 +25,6 @@ export default function TopBar() {
         </button>
       )}
     </header>
-  );
-}
-
-function ZigMark() {
-  return (
-    <svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true">
-      <polyline points="1,11 6,3 11,11 16,3 21,11" fill="none" stroke="currentColor" strokeWidth="2.4"
-        strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
   );
 }
 
