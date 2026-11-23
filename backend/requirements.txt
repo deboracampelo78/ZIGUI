@@ -1,0 +1,12 @@
+fastapi>=0.115,<1.0
+uvicorn[standard]>=0.30
+# PyMongo >= 4.13 traz o AsyncMongoClient nativo (substitui o Motor, que foi descontinuado).
+pymongo>=4.13,<5.0
+pydantic>=2.7,<3.0
+pydantic-settings>=2.3
+email-validator>=2.1
+# Validação do ID token do Google (login).
+google-auth>=2.30
+requests>=2.32
+PyJWT>=2.8
+python-multipart>=0.0.9

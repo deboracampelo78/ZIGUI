@@ -1,0 +1,215 @@
+/**
+ * Situações do ZIGUI. Cada uma tem o SEU Pulso: um visual exclusivo, um ritmo de respiração,
+ * frases próprias e uma paleta de cores para a pessoa escolher (a 1ª é a padrão).
+ */
+import type { ZiguiCheckin, ZiguiState } from "./api";
+import { exhale, hold, inhale, RHYTHMS, rhythm, type Rhythm } from "./pulse/rhythms";
+
+export type GroupId = "calm" | "body" | "feelings" | "mind";
+
+export const GROUPS: { id: GroupId; label: string }[] = [
+  { id: "calm", label: "Acalmar" },
+  { id: "body", label: "Corpo" },
+  { id: "feelings", label: "Sentimentos" },
+  { id: "mind", label: "Foco & mente" },
+];
+
+export interface StateConfig {
+  id: ZiguiState;
+  group: GroupId;
+  label: string;
+  hint: string; // nome do Pulso / o que ele faz
+  visual: string; // id em pulse/visuals.ts (exclusivo desta situação)
+  rhythm: Rhythm;
+  colors: number[]; // matizes oferecidos (o 1º é o padrão)
+  tint?: number; // cor do botão na tela inicial (padrão: colors[0])
+  note?: string; // recado gentil no final (cuidados / onde buscar ajuda)
+  icon: string; // path SVG 26x20
+}
+
+export const STATES: StateConfig[] = [
+  // ---------- Acalmar ----------
+  {
+    id: "racing", group: "calm", label: "Mente acelerada", hint: "Fio · desacelerar",
+    visual: "thread", rhythm: RHYTHMS.calm, colors: [262, 200, 320, 160, 30],
+    icon: "M3 14 L7 6 L11 14 L15 6 L19 14 L23 6",
+  },
+  {
+    id: "anxious", group: "calm", label: "Ansiedade", hint: "Maré · acalmar",
+    visual: "tide", rhythm: RHYTHMS.calm, colors: [186, 215, 255, 150, 330],
+    icon: "M2 12 C 5 8, 8 8, 10 12 S 15 16, 18 12 S 22 8, 24 12",
+  },
+  {
+    id: "panic", group: "calm", label: "Pânico", hint: "Âncora · firmar",
+    visual: "anchor", rhythm: RHYTHMS.sigh, colors: [212, 180, 250, 140],
+    icon: "M13 3 V15 M8 10 C8 16, 18 16, 18 10 M10 5 H16",
+    note: "Isso passa. Se as crises forem frequentes, vale conversar com um profissional de saúde. Em emergência, ligue 192 (SAMU).",
+  },
+  {
+    id: "angry", group: "calm", label: "Irritação", hint: "Brasa · esfriar",
+    visual: "ember", rhythm: RHYTHMS.cool, colors: [205, 175, 250, 280], tint: 8,
+    icon: "M13 18 C7 18, 7 11, 11 8 C11 11, 13 11, 13 9 C13 6, 15 4, 16 3 C17 8, 20 10, 19 14 C18 17, 16 18, 13 18 Z",
+  },
+  {
+    id: "overwhelmed", group: "calm", label: "Sobrecarga", hint: "Constelação · organizar",
+    visual: "constellation", rhythm: RHYTHMS.calm, colors: [236, 190, 290, 40],
+    icon: "M5 5 L9 9 M21 4 L16 9 M4 16 L9 12 M22 16 L17 12 M11 10 a2 2 0 1 0 4 0 a2 2 0 1 0 -4 0",
+  },
+  {
+    id: "breathe", group: "calm", label: "Preciso respirar", hint: "Bolha · só respirar",
+    visual: "bubble",
+    rhythm: rhythm("coherent", "Coerência cardíaca · 5–5", 6, inhale(5), exhale(5)),
+    colors: [195, 270, 330, 150, 45],
+    icon: "M13 17 a6 6 0 1 0 0 -12 a6 6 0 1 0 0 12 M10 9 a2 1 -40 1 0 2 -1",
+  },
+
+  // ---------- Corpo ----------
+  {
+    id: "tired", group: "body", label: "Cansaço", hint: "Nascer do sol · recarregar",
+    visual: "sunrise", rhythm: RHYTHMS.balance, colors: [34, 15, 350, 50],
+    icon: "M3 16 H23 M7 16 A6 6 0 0 1 19 16 M13 4 V7 M5 8 L7 10 M21 8 L19 10",
+  },
+  {
+    id: "eyes", group: "body", label: "Descansar a vista", hint: "Horizonte · olhar longe",
+    visual: "horizon",
+    rhythm: rhythm("eyes", "Descanso visual · 4–6", 6,
+      inhale(4, "Inspire… olhe para longe…"), exhale(6, "Solte… pisque devagar…")),
+    colors: [140, 170, 100, 200],
+    icon: "M2 10 C6 4, 20 4, 24 10 C20 16, 6 16, 2 10 Z M13 12 a2 2 0 1 0 0 -4 a2 2 0 1 0 0 4",
+    note: "Regra 20-20-20: a cada 20 minutos de tela, olhe para algo a uns 6 metros por 20 segundos.",
+  },
+  {
+    id: "sleep", group: "body", label: "Quero dormir", hint: "Noite · desligar",
+    visual: "night",
+    rhythm: rhythm("478", "Respiração 4–7–8", 3,
+      inhale(4, "Inspire pelo nariz…"), hold(7, 1, "Segure suavemente…"),
+      exhale(8, "Solte pela boca… deixe o corpo pesar…")),
+    colors: [230, 260, 200, 290],
+    icon: "M17 4 A8 8 0 1 0 22 14 A6 6 0 1 1 17 4 Z",
+    note: "Boa noite. Deixe o celular longe da cama e diminua as luzes do ambiente.",
+  },
+  {
+    id: "headache", group: "body", label: "Dor de cabeça", hint: "Buraco negro · levar a dor",
+    visual: "fog", rhythm: RHYTHMS.calm, colors: [222, 190, 260, 150],
+    icon: "M8 9 C8 5, 18 5, 18 9 C18 12, 16 13, 16 16 H10 C10 13, 8 12, 8 9 M3 8 L5 9 M23 8 L21 9",
+    note: "Beba um copo d’água e descanse os olhos da tela. Se a dor for muito forte, diferente do normal ou não passar, procure atendimento médico.",
+  },
+  {
+    id: "hungry", group: "body", label: "Fome", hint: "Gotas · pausa consciente",
+    visual: "drops", rhythm: RHYTHMS.calm, colors: [196, 170, 230, 140],
+    icon: "M13 3 C13 3, 7 10, 7 13 A6 6 0 0 0 19 13 C19 10, 13 3, 13 3 Z",
+    note: "Fome é um sinal do corpo, não falta de foco. Que tal um copo d’água e um lanche antes da próxima tarefa?",
+  },
+
+  // ---------- Sentimentos ----------
+  {
+    id: "low", group: "feelings", label: "Desânimo", hint: "Flor · brotar devagar",
+    visual: "bloom", rhythm: RHYTHMS.balance, colors: [335, 280, 20, 190, 50],
+    icon: "M13 18 V10 M13 12 C9 12, 7 9, 7 6 C10 6, 13 8, 13 12 M13 10 C13 7, 16 5, 19 5 C19 8, 16 10, 13 10",
+    note: "Se o desânimo estiver pesado há dias, conversar ajuda. CVV: ligue 188, 24h e gratuito, ou acesse cvv.org.br.",
+  },
+  {
+    id: "cheer", group: "feelings", label: "Me animar", hint: "Fogos · energia",
+    visual: "fireworks",
+    rhythm: rhythm("energize", "Respiração energizante · 3–3", 10,
+      inhale(3, "Inspire fundo!"), exhale(3, "Solte com vontade!")),
+    colors: [320, 45, 190, 270, 0],
+    icon: "M13 3 V7 M13 13 V17 M3 10 H7 M19 10 H23 M6 4 L8 6 M18 14 L20 16 M20 4 L18 6 M8 14 L6 16",
+  },
+  {
+    id: "courage", group: "feelings", label: "Preciso de coragem", hint: "Montanha · subir",
+    visual: "mountain",
+    rhythm: rhythm("courage", "Respiração de força · 4–2–4", 6,
+      inhale(4, "Inspire… encha o peito…"), hold(2, 1, "Segure… sinta sua força…"), exhale(4, "Solte… você consegue.")),
+    colors: [30, 350, 200, 270],
+    icon: "M2 18 L10 6 L14 12 L17 8 L24 18 Z M10 6 L10 2 L13 3 L10 4",
+  },
+  {
+    id: "longing", group: "feelings", label: "Saudades", hint: "Lanternas · lembrar",
+    visual: "lanterns",
+    rhythm: rhythm("longing", "Respiração afetuosa · 4–6", 6,
+      inhale(4, "Inspire… lembre com carinho…"), exhale(6, "Solte… deixe a lanterna subir…")),
+    colors: [28, 345, 50, 200],
+    icon: "M9 5 H17 L18 13 H8 Z M11 13 V15 H15 V13 M13 5 V3",
+    note: "Saudade é amor que ficou. Se fizer sentido, que tal mandar uma mensagem para essa pessoa hoje?",
+  },
+  {
+    id: "selfcare", group: "feelings", label: "Preciso de carinho", hint: "Abraço · acolher",
+    visual: "embrace",
+    rhythm: rhythm("selfcare", "Autocompaixão · 5–5", 6,
+      inhale(5, "Inspire… mão no peito…"), exhale(5, "Solte… você está fazendo o seu melhor.")),
+    colors: [345, 15, 290, 190],
+    icon: "M13 17 C5 11, 6 5, 10 5 C12 5, 13 7, 13 7 C13 7, 14 5, 16 5 C20 5, 21 11, 13 17 Z",
+  },
+  {
+    id: "gratitude", group: "feelings", label: "Gratidão", hint: "Vaga-lumes · agradecer",
+    visual: "fireflies",
+    rhythm: rhythm("gratitude", "Respiração de gratidão · 4–6", 6,
+      inhale(4, "Inspire… pense em algo bom…"), exhale(6, "Solte… agradeça por isso.")),
+    colors: [65, 45, 170, 300],
+    icon: "M13 8 a2 2 0 1 0 0.01 0 M6 13 a1.5 1.5 0 1 0 0.01 0 M20 12 a1.5 1.5 0 1 0 0.01 0 M3 18 H23",
+  },
+
+  // ---------- Foco & mente ----------
+  {
+    id: "switch", group: "mind", label: "Mudança de tarefa", hint: "Neon · zerar",
+    visual: "neon", rhythm: RHYTHMS.box, colors: [292, 190, 330, 60, 140],
+    icon: "M4 7 H19 L16 4 M22 13 H7 L10 16",
+  },
+  {
+    id: "focus", group: "mind", label: "Preciso de foco", hint: "Foco · convergir",
+    visual: "lens",
+    rhythm: rhythm("triangle", "Respiração triangular · 4–4–4", 5,
+      inhale(4, "Inspire…"), hold(4, 1, "Segure… mire num ponto…"), exhale(4, "Solte… só uma coisa agora.")),
+    colors: [175, 215, 45, 300],
+    icon: "M13 16 a6 6 0 1 0 0 -12 a6 6 0 1 0 0 12 M13 12 a2 2 0 1 0 0 -4 a2 2 0 1 0 0 4",
+  },
+  {
+    id: "creative", group: "mind", label: "Quero ideias", hint: "Caleidoscópio · criar",
+    visual: "kaleidoscope", rhythm: RHYTHMS.balance, colors: [280, 20, 170, 50],
+    icon: "M13 2 L15 8 L21 8 L16 12 L18 18 L13 14 L8 18 L10 12 L5 8 L11 8 Z",
+  },
+  {
+    id: "decide", group: "mind", label: "Preciso decidir", hint: "Clareza · assentar",
+    visual: "clarity",
+    rhythm: rhythm("decide", "Expiração longa · 4–6", 6,
+      inhale(4, "Inspire…"), exhale(6, "Solte… deixe assentar…")),
+    colors: [190, 160, 220, 40],
+    icon: "M13 18 V10 M13 10 L7 4 M13 10 L19 4",
+  },
+  {
+    id: "meditate", group: "mind", label: "Quero meditar", hint: "Mandala sagrada · presença",
+    visual: "mandala",
+    rhythm: rhythm("mindful", "Respiração consciente · 4–2–6", 5,
+      inhale(4, "Inspire… perceba o ar…"), hold(2, 1, "Pausa…"), exhale(6, "Solte… apenas observe.")),
+    colors: [42, 280, 190, 330],
+    icon: "M13 4 a2 2 0 1 0 0.01 0 M7 17 C7 12, 19 12, 19 17 M4 18 H22 M9 13 L6 15 M17 13 L20 15",
+  },
+];
+
+export const stateConfig = (id: ZiguiState | null) => STATES.find((s) => s.id === id) ?? null;
+
+/** Para quem vai ao Pulso sem escolher: "Preciso respirar". */
+export const DEFAULT_PULSE_STATE: ZiguiState = "breathe";
+
+export function pathFor(state: ZiguiState): string {
+  return `/pulso?estado=${state}`;
+}
+
+export function parseState(value: string | null): ZiguiState | null {
+  return STATES.some((s) => s.id === value) ? (value as ZiguiState) : null;
+}
+
+/** Sorteia uma situação diferente da última sorteada. */
+export function surprise(last?: ZiguiState | null): StateConfig {
+  const options = STATES.filter((s) => s.id !== last);
+  return options[Math.floor(Math.random() * options.length)];
+}
+
+export const swatch = (hue: number) => `hsl(${hue} 75% 62%)`;
+
+export const CHECKINS: { id: ZiguiCheckin; label: string; reply: string }[] = [
+  { id: "lighter", label: "Mais leve", reply: "Que bom. Leve essa calma para a próxima tarefa." },
+  { id: "same", label: "Igual", reply: "Tudo bem. Às vezes um segundo ZIGUI ajuda — ou só um copo d’água." },
+  { id: "ready", label: "Pronto para seguir", reply: "Bora. Contexto limpo, próximo passo." },
+];
