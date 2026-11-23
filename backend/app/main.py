@@ -1,11 +1,12 @@
 import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import APIRouter, FastAPI
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 
 from app.core.config import get_settings
-from app.core.errors import register_error_handlers
+from app.core.errors import NotFoundError, register_error_handlers
 from app.db import client as mongo
 from app.modules.auth.router import router as auth_router
 from app.modules.conversations.router import router as conversations_router
@@ -58,7 +59,49 @@ def create_app() -> FastAPI:
         except Exception:
             return JSONResponse(status_code=503, content={"status": "degraded", "database": "unavailable"})
 
+    if settings.static_dir:
+        mount_spa(app, Path(settings.static_dir))
+
     return app
+
+
+# Arquivos com nome fixo que precisam ser revalidados a cada visita (o PWA se atualiza por eles).
+NO_CACHE = {"index.html", "sw.js", "registerSW.js", "manifest.webmanifest"}
+# Tipos fixos: não depender da tabela de tipos do sistema (no Windows, .js pode virar text/plain
+# e o navegador recusa scripts de módulo assim).
+MEDIA_TYPES = {
+    ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".html": "text/html",
+    ".json": "application/json", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml",
+    ".png": "image/png", ".ico": "image/x-icon", ".woff2": "font/woff2", ".txt": "text/plain",
+}
+
+
+def mount_spa(app: FastAPI, dist: Path) -> None:
+    """Entrega as telas do PWA. Deve ser registrada DEPOIS das rotas da API.
+
+    Arquivo existente -> é entregue; qualquer outro caminho -> index.html (o React Router
+    resolve a rota no navegador). Caminhos /api/... nunca caem aqui como tela.
+    """
+    root = dist.resolve()
+    index = root / "index.html"
+    if not index.is_file():
+        logging.getLogger("zigui").warning("STATIC_DIR sem index.html: %s", root)
+        return
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    async def spa(full_path: str):
+        if full_path == "api" or full_path.startswith("api/"):
+            raise NotFoundError("Rota não encontrada.")
+        target = (root / full_path).resolve()
+        if full_path and target.is_file() and root in target.parents:  # bloqueia "../"
+            if target.name in NO_CACHE:
+                headers = {"Cache-Control": "no-cache"}
+            elif target.parent.name == "assets":  # nomes com hash: podem ficar em cache para sempre
+                headers = {"Cache-Control": "public, max-age=31536000, immutable"}
+            else:
+                headers = {"Cache-Control": "public, max-age=86400"}
+            return FileResponse(target, headers=headers, media_type=MEDIA_TYPES.get(target.suffix.lower()))
+        return FileResponse(index, headers={"Cache-Control": "no-cache"})
 
 
 app = create_app()

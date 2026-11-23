@@ -90,6 +90,16 @@ Com o Zigui publicado em um endereço **https**:
 - **iPhone (Safari):** botão Compartilhar → "Adicionar à Tela de Início".
 - **Computador (Chrome/Edge):** ícone de instalação na barra de endereço.
 
-## 5. Publicação (resumo)
+## 5. Publicação no Render
 
-O PWA (`frontend/dist`, gerado por `npm run build`) e a API devem ficar no **mesmo domínio**, com `/api` direcionado para o backend (ex.: `https://app.zigui.com.br` e `https://app.zigui.com.br/api`). Isso é necessário para o cookie de login funcionar. Em produção, use `SESSION_COOKIE_SECURE=true` e adicione o domínio nas "Origens JavaScript autorizadas" do Google.
+O repositório já vem pronto para o Render: um **único serviço** (`Dockerfile`) que monta as telas e sobe o FastAPI, que entrega a API em `/api` e as telas no mesmo domínio (necessário para o cookie de login). As migrations rodam sozinhas a cada deploy.
+
+1. **MongoDB Atlas → Network Access:** adicione `0.0.0.0/0` (o plano gratuito do Render não tem IP fixo).
+2. **Render → New → Blueprint →** escolha este repositório. O Render lê o `render.yaml` e pede:
+   - `MONGODB_URI`: a connection string do Atlas (com a senha)
+   - `GOOGLE_CLIENT_ID` e `VITE_GOOGLE_CLIENT_ID`: o mesmo ID do cliente Google
+   - `JWT_SECRET` é gerado automaticamente; o banco de produção é `zigui_prod`.
+3. **Google Cloud → Credenciais → seu ID do cliente → Origens JavaScript autorizadas:** adicione o endereço do Render (ex.: `https://zigui.onrender.com`).
+4. A cada `git push` na `main`, o Render publica de novo sozinho.
+
+> No plano gratuito o serviço "dorme" após ~15 min sem uso; o primeiro acesso depois disso demora ~1 minuto.

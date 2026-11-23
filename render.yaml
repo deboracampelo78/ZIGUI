@@ -1,0 +1,25 @@
+# Blueprint do Render: New → Blueprint → escolha este repositório.
+# O Render pede os valores marcados com "sync: false" na primeira vez.
+services:
+  - type: web
+    name: zigui
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: MONGODB_URI # connection string do MongoDB Atlas (secreta)
+        sync: false
+      - key: MONGODB_DATABASE
+        value: zigui_prod
+      - key: GOOGLE_CLIENT_ID # ...apps.googleusercontent.com
+        sync: false
+      - key: VITE_GOOGLE_CLIENT_ID # o mesmo valor de GOOGLE_CLIENT_ID (usado no build das telas)
+        sync: false
+      - key: JWT_SECRET # gerado automaticamente pelo Render
+        generateValue: true
+      - key: ENVIRONMENT
+        value: production
+      - key: SESSION_COOKIE_SECURE
+        value: "true"

@@ -40,6 +40,10 @@ class Settings(BaseSettings):
     audit_log_retention_days: int = Field(default=365, ge=1)
     notification_retention_days: int = Field(default=90, ge=1)
 
+    # Telas (PWA) já compiladas. Em produção o próprio servidor entrega as telas, no mesmo
+    # domínio da API (necessário para o cookie de login). Vazio = não entrega (dev usa o Vite).
+    static_dir: str | None = None
+
     # Paginação
     pagination_default_limit: int = Field(default=20, ge=1)
     pagination_max_limit: int = Field(default=100, ge=1)

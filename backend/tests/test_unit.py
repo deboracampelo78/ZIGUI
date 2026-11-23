@@ -79,3 +79,29 @@ def test_users_validator_forbids_passwords():
     props = VALIDATORS[Col.USERS]["$jsonSchema"]["properties"]
     assert props["password"] == {"not": {}} and props["password_hash"] == {"not": {}}
     assert "google_sub" in VALIDATORS[Col.USERS]["$jsonSchema"]["required"]
+
+
+def test_spa_serves_files_index_fallback_and_never_api(tmp_path):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from app.core.errors import register_error_handlers
+    from app.main import mount_spa
+
+    (tmp_path / "index.html").write_text("<html>zigui</html>", encoding="utf-8")
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "assets" / "app-abc123.js").write_text("console.log(1)", encoding="utf-8")
+    (tmp_path.parent / "segredo.env").write_text("SENHA=1", encoding="utf-8")
+
+    app = FastAPI()
+    register_error_handlers(app)
+    mount_spa(app, tmp_path)
+    client = TestClient(app)
+
+    js = client.get("/assets/app-abc123.js")
+    assert js.status_code == 200 and js.headers["content-type"].startswith("text/javascript")
+    assert "immutable" in js.headers["cache-control"]
+    page = client.get("/pulso")  # rota do React -> index.html
+    assert page.status_code == 200 and "zigui" in page.text and page.headers["cache-control"] == "no-cache"
+    assert client.get("/api/v1/nao-existe").status_code == 404  # API nunca vira tela
+    assert "SENHA" not in client.get("/..%2fsegredo.env").text  # sem sair da pasta
