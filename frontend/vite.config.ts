@@ -11,7 +11,7 @@ export default defineConfig({
       manifest: {
         name: "Zigui",
         short_name: "Zigui",
-        description: "Micro-respiros de 60 segundos para trocar de tarefa ou sair da sobrecarga.",
+        description: "Micro-respiros de 35 segundos para trocar de tarefa ou sair da sobrecarga.",
         lang: "pt-BR",
         start_url: "/",
         scope: "/",

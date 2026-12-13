@@ -13,29 +13,34 @@ export interface Rhythm {
   id: string;
   technique: string; // nome mostrado na tela
   phases: BreathPhase[];
-  cycles: number; // repetições (o total fica entre 45s e 120s)
+  cycles: number; // repetições (calculadas para o total ficar perto de TARGET_SECONDS)
 }
 
 const inhale = (seconds: number, cue = "Inspire…"): BreathPhase => ({ cue, seconds, to: 1 });
 const exhale = (seconds: number, cue = "Solte devagar…"): BreathPhase => ({ cue, seconds, to: 0 });
 const hold = (seconds: number, level: 0 | 1, cue = "Segure…"): BreathPhase => ({ cue, seconds, to: level });
 
-/** Monta um ritmo com fases e repetições. */
-export const rhythm = (id: string, technique: string, cycles: number, ...phases: BreathPhase[]): Rhythm =>
-  ({ id, technique, phases, cycles });
+/** Duração desejada de um ZIGUI, em segundos. As repetições se ajustam a ela. */
+export const TARGET_SECONDS = 35;
+
+/** Monta um ritmo; as repetições são calculadas para durar ~TARGET_SECONDS (mínimo 2). */
+export const rhythm = (id: string, technique: string, ...phases: BreathPhase[]): Rhythm => {
+  const length = phases.reduce((sum, p) => sum + p.seconds, 0);
+  return { id, technique, phases, cycles: Math.max(2, Math.round(TARGET_SECONDS / length - 0.01)) }; // empate: para baixo
+};
 export { exhale, hold, inhale };
 
 export const RHYTHMS = {
   /** Expiração mais longa que a inspiração: acalma. */
-  calm: rhythm("calm", "Expiração longa · 4–6", 6, inhale(4), exhale(6)),
+  calm: rhythm("calm", "Expiração longa · 4–6", inhale(4), exhale(6)),
   /** Expiração bem longa: "esfria". */
-  cool: rhythm("cool", "Expiração longa · 4–8", 5, inhale(4), exhale(8, "Solte o calor… devagar…")),
+  cool: rhythm("cool", "Expiração longa · 4–8", inhale(4), exhale(8, "Solte o calor… devagar…")),
   /** Ritmo igual: energia sem agitar. */
-  balance: rhythm("balance", "Respiração equilibrada · 4–4", 7, inhale(4), exhale(4)),
+  balance: rhythm("balance", "Respiração equilibrada · 4–4", inhale(4), exhale(4)),
   /** Respiração quadrada: "zera" entre uma coisa e outra. */
-  box: rhythm("box", "Respiração quadrada · 4–4–4–4", 4, inhale(4), hold(4, 1), exhale(4), hold(4, 0, "Pausa…")),
+  box: rhythm("box", "Respiração quadrada · 4–4–4–4", inhale(4), hold(4, 1), exhale(4), hold(4, 0, "Pausa…")),
   /** Suspiro fisiológico: duas inspiradas + uma expiração longa. */
-  sigh: rhythm("sigh", "Suspiro fisiológico", 7,
+  sigh: rhythm("sigh", "Suspiro fisiológico",
     { cue: "Inspire pelo nariz…", seconds: 2, to: 0.75 },
     { cue: "Mais um pouquinho…", seconds: 1, to: 1 },
     exhale(6, "Solte bem devagar… você está seguro(a)."),

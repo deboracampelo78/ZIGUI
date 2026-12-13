@@ -43,15 +43,18 @@ _DESC = re.compile(r'(<meta\s+name="description"\s+content=")([^"]*)(")')
 def page_meta(path: str, query: dict[str, str], base_url: str, page_url: str) -> dict[str, str]:
     """Valores das tags og:* para esta página. base_url termina com "/"."""
     meta = {"og:image": f"{base_url}pwa-512x512.png", "og:url": page_url}
-    if path.strip("/") == "pulso":
+    parts = path.strip("/").split("/")
+    # /pulso?estado=eyes[&presente=1]  ou o link curto de envio  /z/eyes
+    if parts == ["pulso"] or (len(parts) == 2 and parts[0] == "z"):
+        state = query.get("estado", "") if parts == ["pulso"] else parts[1]
         try:
-            label = STATE_LABELS.get(ZiguiState(query.get("estado", "")))
+            label = STATE_LABELS.get(ZiguiState(state))
         except ValueError:
             label = None
         if label:
-            gift = bool(query.get("presente"))
+            gift = parts[0] == "z" or bool(query.get("presente"))
             meta["og:title"] = f"{'Um ZIGUI para você: ' if gift else 'ZIGUI · '}{label}"
-            meta["og:description"] = "1 minutinho de respiro guiado. Abra, acompanhe a luz e respire junto. 💜"
+            meta["og:description"] = "Meio minutinho de respiro guiado. Abra, acompanhe a luz e respire junto. 💜"
     return meta
 
 

@@ -132,6 +132,9 @@ def test_share_preview_has_state_title_and_absolute_image(tmp_path):
     assert 'content="ZIGUI"' in client.get("/pulso?estado=nao-existe").text  # sem situação: título padrão
     assert "<script>" not in client.get('/pulso?estado=eyes&x="><script>').text  # sem injeção de HTML
     assert "ZIGUI · Descansar a vista" in client.get("/pulso?estado=eyes").text
+    short = client.get("/z/meditate").text  # link curto de envio
+    assert "<title>Um ZIGUI para você: Quero meditar</title>" in short
+    assert "<title>Zigui</title>" in client.get("/z/nao-existe").text
 
 
 def test_share_labels_cover_every_state_and_match_frontend():

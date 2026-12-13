@@ -31,36 +31,40 @@ export default function Pulse() {
   const [params, setParams] = useSearchParams();
   const config = stateConfig(parseState(params.get("estado")));
   const [round, setRound] = useState(0); // "Fazer outro" reinicia tudo
+  // Chegou por um link enviado por alguém: começa direto, com um aviso rápido por cima.
+  const [gift] = useState(() => params.has(GIFT_PARAM));
+  useEffect(() => {
+    if (params.has(GIFT_PARAM)) {
+      const clean = new URLSearchParams(params);
+      clean.delete(GIFT_PARAM);
+      setParams(clean, { replace: true }); // recarregar a página não mostra o aviso de novo
+    }
+  }, [params, setParams]);
   // Sem situação (ou uma que não existe mais): vai para "Preciso respirar".
   if (!config) {
     return <Navigate to={pathFor(DEFAULT_PULSE_STATE)} replace />;
   }
-  // Chegou por um link enviado por alguém: boas-vindas antes de começar.
-  if (params.get(GIFT_PARAM)) {
-    return <GiftIntro config={config} start={() => setParams({ estado: config.id }, { replace: true })} />;
-  }
-  return <PulseRun key={`${config.id}-${round}`} config={config} again={() => setRound((r) => r + 1)} />;
-}
-
-function GiftIntro({ config, start }: { config: StateConfig; start: () => void }) {
-  const navigate = useNavigate();
   return (
-    <FocusShell title="ZIGUI">
-      <section className="gift">
-        <Mascot mood="happy" size={128} className="gift__mascot" title="Zigui comemorando" />
-        <p className="gift__kicker">Alguém te enviou um ZIGUI 💜</p>
-        <h1 className="gift__title">{config.label}</h1>
-        <p className="muted">
-          {Math.round(totalSeconds(config.rhythm))} segundos de respiro guiado. Só acompanhe a luz e respire junto.
-        </p>
-        <button className="btn btn--block" onClick={() => { tap(12); start(); }}>Começar</button>
-        <button className="link-btn" onClick={() => navigate("/")}>Conhecer o ZIGUI</button>
-      </section>
-    </FocusShell>
+    <PulseRun
+      key={`${config.id}-${round}`}
+      config={config}
+      gift={gift && round === 0}
+      again={() => setRound((r) => r + 1)}
+    />
   );
 }
 
-function PulseRun({ config, again }: { config: StateConfig; again: () => void }) {
+/** Aviso que aparece por alguns segundos para quem recebeu o ZIGUI e some sozinho. */
+function GiftToast() {
+  return (
+    <div className="gift-toast" role="status">
+      <Mascot mood="happy" size={44} title="Zigui comemorando" />
+      <span>Alguém te enviou um ZIGUI 💜<br /><small>Acompanhe a luz e respire junto.</small></span>
+    </div>
+  );
+}
+
+function PulseRun({ config, again, gift = false }: { config: StateConfig; again: () => void; gift?: boolean }) {
   const navigate = useNavigate();
   const openSheet = useSheet();
   const { rhythm } = config;
@@ -140,6 +144,7 @@ function PulseRun({ config, again }: { config: StateConfig; again: () => void })
       }
     >
       <TimeBar elapsed={t} total={total} />
+      {gift && <GiftToast />}
       <div className="pulse__meta">
         <span>{visual.name} · {rhythm.technique}</span>
         <span>

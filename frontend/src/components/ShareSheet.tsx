@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 
+import { totalSeconds } from "../pulse/rhythms";
 import { swatch, type StateConfig } from "../zigui";
-import { canNativeShare, CHANNELS, copyLink, nativeShare, shareContent, type ShareChannel } from "../share";
+import { canNativeShare, CHANNELS, copyMessage, nativeShare, shareContent, type ShareChannel } from "../share";
 import { tap } from "./ui";
 
 const ICONS: Record<ShareChannel["id"] | "copy" | "more", string> = {
@@ -49,7 +50,7 @@ export default function ShareContentView({ config }: { config: StateConfig }) {
         </span>
         <div>
           <h2 className="sheet__title">Enviar este ZIGUI</h2>
-          <p className="small muted">{config.label} · 1 minuto de respiro guiado</p>
+          <p className="small muted">{config.label} · {Math.round(totalSeconds(config.rhythm))} segundos de respiro guiado</p>
         </div>
       </div>
 
@@ -71,14 +72,14 @@ export default function ShareContentView({ config }: { config: StateConfig }) {
           className="share__btn"
           onClick={async () => {
             tap(10);
-            if (await copyLink(content)) {
+            if (await copyMessage(content)) {
               setCopied(true);
-              window.setTimeout(() => setCopied(false), 2200);
+              window.setTimeout(() => setCopied(false), 4000);
             }
           }}
         >
           <Icon id="copy" />
-          {copied ? "Copiado!" : "Copiar link"}
+          {copied ? "Copiado!" : "Copiar"}
         </button>
         {canNativeShare() && (
           <button className="share__btn" onClick={() => { tap(10); void nativeShare(content); }}>
@@ -90,7 +91,7 @@ export default function ShareContentView({ config }: { config: StateConfig }) {
 
       <p className="small muted share__hint" aria-live="polite">
         {copied
-          ? "Link copiado. É só colar na conversa."
+          ? "Copiado! Cole na conversa: no Teams e no e-mail vira um link com o nome do ZIGUI."
           : "Quem receber abre direto este Pulso, sem precisar instalar nem fazer login."}
       </p>
     </>

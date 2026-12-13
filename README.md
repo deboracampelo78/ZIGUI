@@ -5,7 +5,7 @@ PWA de **micro-respiro e reset de contexto** (45s a 120s) para trocas entre tare
 **Use sem login primeiro; entre com Google para sincronizar ou acessar recursos Pro.**
 
 - **Tela inicial:** "Como você está agora?" com 22 situações (botões em pílula, sem precisar rolar) em 4 grupos (Acalmar · Corpo · Sentimentos · Foco & mente), contador "ZIGUIs hoje" e botão "Surpreenda-me".
-- **Pulso Visual (≈60s):** cada situação tem o **seu** Pulso exclusivo (canvas 2D, em `frontend/src/pulse/draw/`), um ritmo de respiração com frases próprias, uma paleta de cores para escolher (lembrada no aparelho) e, quando faz sentido, um recado de cuidado no final. Tudo configurado em `frontend/src/zigui.ts`:
+- **Pulso Visual (≈35s):** cada situação tem o **seu** Pulso exclusivo (canvas 2D, em `frontend/src/pulse/draw/`), um ritmo de respiração com frases próprias, uma paleta de cores para escolher (lembrada no aparelho) e, quando faz sentido, um recado de cuidado no final. Tudo configurado em `frontend/src/zigui.ts`:
 
   | Grupo | Situação → Pulso |
   |---|---|

@@ -1,6 +1,6 @@
 /**
- * Enviar um ZIGUI para alguém: monta o link (abre direto aquele Pulso, sem login) e a mensagem.
- * `presente=1` faz quem recebe ver uma tela de boas-vindas antes de começar.
+ * Enviar um ZIGUI para alguém: monta o link curto (/z/<situação>, abre direto aquele Pulso,
+ * sem login, com boas-vindas) e a mensagem.
  */
 import type { StateConfig } from "./zigui";
 
@@ -9,15 +9,16 @@ export const GIFT_PARAM = "presente";
 export interface ShareContent {
   url: string;
   title: string;
+  linkName: string; // texto do link clicável (ex.: "ZIGUI · Quero meditar")
   text: string; // mensagem sem o link
   message: string; // mensagem completa, com o link
 }
 
 export function shareContent(config: StateConfig): ShareContent {
-  const url = `${window.location.origin}/pulso?estado=${config.id}&${GIFT_PARAM}=1`;
+  const url = `${window.location.origin}/z/${config.id}`;
   const title = `ZIGUI · ${config.label}`;
-  const text = `Te enviei um ZIGUI 💜 "${config.label}": 1 minutinho de respiro guiado. Abre aqui:`;
-  return { url, title, text, message: `${text} ${url}` };
+  const text = `Te enviei um ZIGUI 💜 "${config.label}": meio minutinho de respiro guiado.`;
+  return { url, title, linkName: `▶ ${title}`, text, message: `${text} ${url}` };
 }
 
 export interface ShareChannel {
@@ -50,7 +51,28 @@ export async function nativeShare(c: ShareContent): Promise<boolean> {
   }
 }
 
-export async function copyLink(c: ShareContent): Promise<boolean> {
+const escapeHtml = (s: string) =>
+  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/**
+ * Copia a mensagem. Onde dá para colar texto formatado (Teams, Outlook, Gmail…) vira um link
+ * clicável com o nome do ZIGUI, sem a URL aparecendo; nos outros, cola o texto com o link curto.
+ */
+export async function copyMessage(c: ShareContent): Promise<boolean> {
+  const html = `${escapeHtml(c.text)} <a href="${escapeHtml(c.url)}"><b>${escapeHtml(c.linkName)}</b></a>`;
+  try {
+    if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
+      await navigator.clipboard.write([
+        new ClipboardItem({
+          "text/html": new Blob([html], { type: "text/html" }),
+          "text/plain": new Blob([c.message], { type: "text/plain" }),
+        }),
+      ]);
+      return true;
+    }
+  } catch {
+    /* tenta só texto */
+  }
   try {
     await navigator.clipboard.writeText(c.message);
     return true;

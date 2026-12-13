@@ -264,11 +264,21 @@ input, textarea { font: inherit; color: var(--text); }
 }
 .focus--immersive .focus__share { background: rgba(255, 255, 255, 0.08); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
 
-/* Quem recebeu um ZIGUI */
-.gift { display: flex; flex-direction: column; gap: 16px; margin: auto 0; text-align: center; animation: rise 400ms ease both; }
-.gift__kicker { font-size: 0.85rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
-.gift__title { font-size: 1.8rem; font-weight: 800; line-height: 1.15; text-wrap: balance; }
-.gift__mascot { align-self: center; animation: zigui-breathe 10s ease-in-out infinite; transform-origin: 50% 80%; }
+/* Quem recebeu um ZIGUI: aviso rápido por cima do Pulso, que some sozinho */
+.gift-toast {
+  position: absolute; left: 50%; top: 120px; transform: translateX(-50%); width: max-content; max-width: 100%;
+  display: flex; align-items: center; gap: 12px; padding: 10px 18px 10px 12px; border-radius: 20px;
+  background: rgba(20, 17, 40, 0.72); border: 1px solid rgba(255, 255, 255, 0.16); color: #fff;
+  font-weight: 700; line-height: 1.3; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  pointer-events: none; animation: gift-toast 7s ease both;
+}
+.gift-toast small { font-weight: 600; color: rgba(240, 236, 255, 0.72); }
+@keyframes gift-toast {
+  0% { opacity: 0; transform: translate(-50%, -8px); }
+  8%, 80% { opacity: 1; transform: translate(-50%, 0); }
+  100% { opacity: 0; transform: translate(-50%, -8px); visibility: hidden; }
+}
+@media (prefers-reduced-motion: reduce) { .gift-toast { display: none; } }
 
 .google-btn { display: flex; flex-direction: column; align-items: center; gap: 8px; min-height: 44px; }
 .account { display: flex; align-items: center; gap: 14px; }
