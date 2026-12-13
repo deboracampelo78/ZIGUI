@@ -2,10 +2,12 @@ import type { ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 
 /** Moldura das telas de foco (sem topo/menu): só um "×" discreto para sair. */
-export default function FocusShell({ title, children, onExit, immersive = false, background }: {
+export default function FocusShell({ title, children, onExit, onShare, immersive = false, background }: {
   title: string;
   children: ReactNode;
   onExit?: () => void;
+  /** Mostra o botão "Enviar" no topo. */
+  onShare?: () => void;
   /** Tela noturna com um fundo (ex.: canvas) atrás da interface. */
   immersive?: boolean;
   background?: ReactNode;
@@ -16,7 +18,17 @@ export default function FocusShell({ title, children, onExit, immersive = false,
       {background}
       <header className="focus__top">
         <span className="focus__title">{title}</span>
-        <button className="focus__exit" aria-label="Sair" onClick={onExit ?? (() => navigate("/"))}>×</button>
+        <div className="focus__actions">
+          {onShare && (
+            <button className="focus__share" onClick={onShare} aria-label="Enviar este ZIGUI para alguém">
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                <path d="M4 12v7h16v-7M12 3v12M7 8l5-5 5 5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              Enviar
+            </button>
+          )}
+          <button className="focus__exit" aria-label="Sair" onClick={onExit ?? (() => navigate("/"))}>×</button>
+        </div>
       </header>
       <main className="focus__main">{children}</main>
     </div>

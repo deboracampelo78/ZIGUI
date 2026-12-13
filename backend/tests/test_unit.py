@@ -105,3 +105,40 @@ def test_spa_serves_files_index_fallback_and_never_api(tmp_path):
     assert page.status_code == 200 and "zigui" in page.text and page.headers["cache-control"] == "no-cache"
     assert client.get("/api/v1/nao-existe").status_code == 404  # API nunca vira tela
     assert "SENHA" not in client.get("/..%2fsegredo.env").text  # sem sair da pasta
+
+
+def test_share_preview_has_state_title_and_absolute_image(tmp_path):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from app.main import mount_spa
+
+    (tmp_path / "index.html").write_text(
+        '<html><head><meta property="og:title" content="ZIGUI" />'
+        '<meta property="og:image" content="/pwa-512x512.png" /></head><body></body></html>',
+        encoding="utf-8",
+    )
+    app = FastAPI()
+    mount_spa(app, tmp_path)
+    client = TestClient(app, base_url="https://zigui.exemplo")
+
+    gift = client.get("/pulso?estado=eyes&presente=1").text
+    assert 'content="Um ZIGUI para você: Descansar a vista"' in gift
+    assert 'content="https://zigui.exemplo/pwa-512x512.png"' in gift
+    assert 'property="og:url" content="https://zigui.exemplo/pulso?estado=eyes&amp;presente=1"' in gift
+    assert 'content="ZIGUI"' in client.get("/pulso?estado=nao-existe").text  # sem situação: título padrão
+    assert "<script>" not in client.get('/pulso?estado=eyes&x="><script>').text  # sem injeção de HTML
+    assert "ZIGUI · Descansar a vista" in client.get("/pulso?estado=eyes").text
+
+
+def test_share_labels_cover_every_state_and_match_frontend():
+    import re
+    from pathlib import Path
+
+    from app.core.domain import ZiguiState
+    from app.modules.zigui.preview import STATE_LABELS
+
+    source = (Path(__file__).resolve().parents[2] / "frontend" / "src" / "zigui.ts").read_text(encoding="utf-8")
+    front = dict(re.findall(r'id: "([a-z]+)", group: "[a-z]+", label: "([^"]+)"', source))
+    assert set(STATE_LABELS) == set(ZiguiState) - {ZiguiState.STUCK}
+    assert {k.value: v for k, v in STATE_LABELS.items()} == front

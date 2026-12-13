@@ -2,8 +2,8 @@ import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import APIRouter, FastAPI
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi import APIRouter, FastAPI, Request
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
 from app.core.config import get_settings
 from app.core.errors import NotFoundError, register_error_handlers
@@ -19,6 +19,7 @@ from app.modules.notifications.router import router as notifications_router
 from app.modules.onboarding.router import router as onboarding_router
 from app.modules.tasks.router import router as tasks_router
 from app.modules.users.router import router as users_router
+from app.modules.zigui.preview import page_meta, render_index
 from app.modules.zigui.router import router as zigui_router
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -88,8 +89,15 @@ def mount_spa(app: FastAPI, dist: Path) -> None:
         logging.getLogger("zigui").warning("STATIC_DIR sem index.html: %s", root)
         return
 
+    template = index.read_text(encoding="utf-8")
+
+    def index_page(request: Request, full_path: str) -> HTMLResponse:
+        # Prévia do link (WhatsApp, Teams…): título e imagem conforme a página.
+        meta = page_meta(full_path, dict(request.query_params), str(request.base_url), str(request.url))
+        return HTMLResponse(render_index(template, meta), headers={"Cache-Control": "no-cache"})
+
     @app.get("/{full_path:path}", include_in_schema=False)
-    async def spa(full_path: str):
+    async def spa(full_path: str, request: Request):
         if full_path == "api" or full_path.startswith("api/"):
             raise NotFoundError("Rota não encontrada.")
         target = (root / full_path).resolve()
@@ -101,7 +109,7 @@ def mount_spa(app: FastAPI, dist: Path) -> None:
             else:
                 headers = {"Cache-Control": "public, max-age=86400"}
             return FileResponse(target, headers=headers, media_type=MEDIA_TYPES.get(target.suffix.lower()))
-        return FileResponse(index, headers={"Cache-Control": "no-cache"})
+        return index_page(request, full_path)
 
 
 app = create_app()

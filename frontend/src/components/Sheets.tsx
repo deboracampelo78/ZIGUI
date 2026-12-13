@@ -4,24 +4,40 @@ import { errorText } from "../api";
 import GoogleButton from "../session/GoogleButton";
 import { useAuth } from "../session/userSession";
 import Mascot from "../brand/Mascot";
+import type { StateConfig } from "../zigui";
+import ShareContentView from "./ShareSheet";
 import { Avatar, PlanBadge } from "./ui";
 
-type SheetRequest = { kind: "account" } | { kind: "pro"; feature: string };
+type SheetRequest = (
+  | { kind: "account" }
+  | { kind: "pro"; feature: string }
+  | { kind: "share"; config: StateConfig }
+) & { onClose?: () => void };
 
 const SheetContext = createContext<(req: SheetRequest) => void>(() => undefined);
 
-/** Abre a janela de conta (login/perfil) ou a de recurso Pro (login → upgrade). */
+/** Abre a janela de conta (login/perfil), a de recurso Pro (login → upgrade) ou a de enviar um ZIGUI. */
 export const useSheet = () => useContext(SheetContext);
+
+const sheetLabel = (req: SheetRequest) =>
+  req.kind === "account" ? "Conta" : req.kind === "pro" ? req.feature : "Enviar ZIGUI";
 
 export function SheetProvider({ children }: { children: ReactNode }) {
   const [req, setReq] = useState<SheetRequest | null>(null);
-  const close = useCallback(() => setReq(null), []);
+  const reqRef = useRef(req);
+  reqRef.current = req;
+  const close = useCallback(() => {
+    reqRef.current?.onClose?.();
+    setReq(null);
+  }, []);
   return (
     <SheetContext.Provider value={setReq}>
       {children}
       {req && (
-        <Sheet onClose={close} label={req.kind === "account" ? "Conta" : req.feature}>
-          {req.kind === "account" ? <AccountContent onDone={close} /> : <ProContent feature={req.feature} onDone={close} />}
+        <Sheet onClose={close} label={sheetLabel(req)}>
+          {req.kind === "account" && <AccountContent onDone={close} />}
+          {req.kind === "pro" && <ProContent feature={req.feature} onDone={close} />}
+          {req.kind === "share" && <ShareContentView config={req.config} />}
         </Sheet>
       )}
     </SheetContext.Provider>

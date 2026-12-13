@@ -1,0 +1,67 @@
+"""Prévia de link (Open Graph) para quando alguém envia um ZIGUI pelo WhatsApp, Teams etc.
+
+Os apps de conversa não rodam JavaScript: leem só as tags <meta> do HTML. Por isso o servidor
+ajusta título, descrição e imagem do index.html conforme o Pulso do link (/pulso?estado=...).
+"""
+
+import html
+import re
+
+from app.core.domain import ZiguiState
+
+# Nome de cada situação, igual ao das telas (frontend/src/zigui.ts).
+STATE_LABELS: dict[ZiguiState, str] = {
+    ZiguiState.RACING: "Mente acelerada",
+    ZiguiState.ANXIOUS: "Ansiedade",
+    ZiguiState.PANIC: "Pânico",
+    ZiguiState.ANGRY: "Irritação",
+    ZiguiState.OVERWHELMED: "Sobrecarga",
+    ZiguiState.BREATHE: "Preciso respirar",
+    ZiguiState.TIRED: "Cansaço",
+    ZiguiState.EYES: "Descansar a vista",
+    ZiguiState.SLEEP: "Quero dormir",
+    ZiguiState.HEADACHE: "Dor de cabeça",
+    ZiguiState.HUNGRY: "Fome",
+    ZiguiState.LOW: "Desânimo",
+    ZiguiState.CHEER: "Me animar",
+    ZiguiState.COURAGE: "Preciso de coragem",
+    ZiguiState.LONGING: "Saudades",
+    ZiguiState.SELFCARE: "Preciso de carinho",
+    ZiguiState.GRATITUDE: "Gratidão",
+    ZiguiState.SWITCH: "Mudança de tarefa",
+    ZiguiState.FOCUS: "Preciso de foco",
+    ZiguiState.CREATIVE: "Quero ideias",
+    ZiguiState.DECIDE: "Preciso decidir",
+    ZiguiState.MEDITATE: "Quero meditar",
+}
+
+_META = re.compile(r'(<meta\s+(?:property|name)="(og:[a-z_]+)"\s+content=")([^"]*)(")')
+
+
+def page_meta(path: str, query: dict[str, str], base_url: str, page_url: str) -> dict[str, str]:
+    """Valores das tags og:* para esta página. base_url termina com "/"."""
+    meta = {"og:image": f"{base_url}pwa-512x512.png", "og:url": page_url}
+    if path.strip("/") == "pulso":
+        try:
+            label = STATE_LABELS.get(ZiguiState(query.get("estado", "")))
+        except ValueError:
+            label = None
+        if label:
+            gift = bool(query.get("presente"))
+            meta["og:title"] = f"{'Um ZIGUI para você: ' if gift else 'ZIGUI · '}{label}"
+            meta["og:description"] = "1 minutinho de respiro guiado. Abra, acompanhe a luz e respire junto. 💜"
+    return meta
+
+
+def render_index(template: str, meta: dict[str, str]) -> str:
+    """Troca o content das tags og:* existentes e acrescenta og:url se faltar."""
+
+    def sub(m: re.Match[str]) -> str:
+        value = meta.get(m.group(2))
+        return m.group(0) if value is None else f"{m.group(1)}{html.escape(value, quote=True)}{m.group(4)}"
+
+    out = _META.sub(sub, template)
+    if "og:url" in meta and 'property="og:url"' not in out:
+        tag = f'<meta property="og:url" content="{html.escape(meta["og:url"], quote=True)}" />'
+        out = out.replace("</head>", f"    {tag}\n  </head>", 1)
+    return out

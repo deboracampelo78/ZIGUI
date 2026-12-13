@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 
+import Mascot from "../brand/Mascot";
 import CheckinDone from "../components/CheckinDone";
+import { useSheet } from "../components/Sheets";
 import FocusShell, { TimeBar } from "../components/FocusShell";
 import { tap } from "../components/ui";
 import { formatClock, useTimer } from "../hooks/useTimer";
@@ -9,6 +11,7 @@ import { useZiguiSession } from "../hooks/useZiguiSession";
 import PulseCanvas from "../pulse/PulseCanvas";
 import { breathLevel, cycleLength, phaseAt, totalSeconds } from "../pulse/rhythms";
 import { VISUALS } from "../pulse/visuals";
+import { GIFT_PARAM } from "../share";
 import { DEFAULT_PULSE_STATE, parseState, pathFor, stateConfig, swatch, type StateConfig } from "../zigui";
 
 const colorKey = (state: string) => `zigui:v1:color:${state}`;
@@ -25,18 +28,41 @@ function savedHue(config: StateConfig): number {
 }
 
 export default function Pulse() {
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const config = stateConfig(parseState(params.get("estado")));
   const [round, setRound] = useState(0); // "Fazer outro" reinicia tudo
   // Sem situação (ou uma que não existe mais): vai para "Preciso respirar".
   if (!config) {
     return <Navigate to={pathFor(DEFAULT_PULSE_STATE)} replace />;
   }
+  // Chegou por um link enviado por alguém: boas-vindas antes de começar.
+  if (params.get(GIFT_PARAM)) {
+    return <GiftIntro config={config} start={() => setParams({ estado: config.id }, { replace: true })} />;
+  }
   return <PulseRun key={`${config.id}-${round}`} config={config} again={() => setRound((r) => r + 1)} />;
+}
+
+function GiftIntro({ config, start }: { config: StateConfig; start: () => void }) {
+  const navigate = useNavigate();
+  return (
+    <FocusShell title="ZIGUI">
+      <section className="gift">
+        <Mascot mood="happy" size={128} className="gift__mascot" title="Zigui comemorando" />
+        <p className="gift__kicker">Alguém te enviou um ZIGUI 💜</p>
+        <h1 className="gift__title">{config.label}</h1>
+        <p className="muted">
+          {Math.round(totalSeconds(config.rhythm))} segundos de respiro guiado. Só acompanhe a luz e respire junto.
+        </p>
+        <button className="btn btn--block" onClick={() => { tap(12); start(); }}>Começar</button>
+        <button className="link-btn" onClick={() => navigate("/")}>Conhecer o ZIGUI</button>
+      </section>
+    </FocusShell>
+  );
 }
 
 function PulseRun({ config, again }: { config: StateConfig; again: () => void }) {
   const navigate = useNavigate();
+  const openSheet = useSheet();
   const { rhythm } = config;
   const visual = VISUALS[config.visual];
   const total = totalSeconds(rhythm);
@@ -71,6 +97,14 @@ function PulseRun({ config, again }: { config: StateConfig; again: () => void })
     }
   }
 
+  /** Abre "Enviar". Durante o Pulso, pausa enquanto a janela está aberta e retoma ao fechar. */
+  function share() {
+    tap(8);
+    const wasRunning = stage === "run" && timer.running;
+    if (wasRunning) timer.pause();
+    openSheet({ kind: "share", config, onClose: wasRunning ? timer.resume : undefined });
+  }
+
   function end() {
     const done = timer.stop();
     if (zigui.finish(done, false)) setStage("checkin");
@@ -80,7 +114,7 @@ function PulseRun({ config, again }: { config: StateConfig; again: () => void })
   if (stage === "checkin") {
     return (
       <FocusShell title={config.label}>
-        <CheckinDone onCheckin={(checkin) => zigui.update({ checkin })} again={again} note={config.note} />
+        <CheckinDone onCheckin={(checkin) => zigui.update({ checkin })} again={again} note={config.note} onShare={share} />
       </FocusShell>
     );
   }
@@ -91,6 +125,7 @@ function PulseRun({ config, again }: { config: StateConfig; again: () => void })
     <FocusShell
       title={config.label}
       onExit={end}
+      onShare={share}
       immersive
       background={
         <PulseCanvas

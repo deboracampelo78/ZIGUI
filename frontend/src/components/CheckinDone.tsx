@@ -7,11 +7,13 @@ import { CHECKINS } from "../zigui";
 import { tap } from "./ui";
 
 /** Check-in final ("Mais leve", "Igual", "Pronto para seguir") e a mensagem de encerramento. */
-export default function CheckinDone({ onCheckin, again, note }: {
+export default function CheckinDone({ onCheckin, again, note, onShare }: {
   onCheckin: (c: ZiguiCheckin) => void;
   again: () => void;
   /** Recado gentil da situação (cuidados / onde buscar ajuda). */
   note?: string;
+  /** "Enviar este ZIGUI para alguém". */
+  onShare?: () => void;
 }) {
   const navigate = useNavigate();
   const [choice, setChoice] = useState<ZiguiCheckin | null>(null);
@@ -52,6 +54,9 @@ export default function CheckinDone({ onCheckin, again, note }: {
       <p className="checkin__reply">{reply}</p>
       {note && <p className="checkin__note">{note}</p>}
       <button className="btn btn--block" onClick={() => navigate("/")}>Voltar ao início</button>
+      {onShare && (
+        <button className="btn btn--ghost btn--block" onClick={onShare}>💜 Enviar este ZIGUI para alguém</button>
+      )}
       {choice === "same" && <button className="btn btn--ghost btn--block" onClick={again}>Fazer outro ZIGUI</button>}
     </section>
   );

@@ -241,6 +241,35 @@ input, textarea { font: inherit; color: var(--text); }
   background: transparent; font-size: 1.5rem; color: var(--muted); cursor: pointer;
 }
 .sheet__title { font-size: 1.3rem; font-weight: 800; padding-right: 32px; }
+/* Enviar um ZIGUI */
+.share__head { display: flex; align-items: center; gap: 14px; padding-right: 32px; }
+.share__head .sheet__title { padding-right: 0; }
+.share__dot { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 16px; }
+.share__grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.share__btn {
+  display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 4px 12px;
+  border-radius: 18px; border: 1px solid var(--border); background: var(--bg); color: var(--text);
+  font: inherit; font-size: 0.85rem; font-weight: 700; text-decoration: none; cursor: pointer;
+  touch-action: manipulation; transition: transform 120ms ease, border-color 120ms ease;
+}
+.share__btn:hover { border-color: var(--primary); }
+.share__btn:active { transform: scale(0.96); }
+.share__icon { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; }
+.share__hint { text-align: center; }
+.focus__actions { display: flex; align-items: center; gap: 2px; }
+.focus__share {
+  display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: 999px;
+  border: 1px solid var(--border); background: transparent; color: var(--text); font: inherit; font-size: 0.85rem;
+  font-weight: 700; cursor: pointer;
+}
+.focus--immersive .focus__share { background: rgba(255, 255, 255, 0.08); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+
+/* Quem recebeu um ZIGUI */
+.gift { display: flex; flex-direction: column; gap: 16px; margin: auto 0; text-align: center; animation: rise 400ms ease both; }
+.gift__kicker { font-size: 0.85rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.gift__title { font-size: 1.8rem; font-weight: 800; line-height: 1.15; text-wrap: balance; }
+.gift__mascot { align-self: center; animation: zigui-breathe 10s ease-in-out infinite; transform-origin: 50% 80%; }
+
 .google-btn { display: flex; flex-direction: column; align-items: center; gap: 8px; min-height: 44px; }
 .account { display: flex; align-items: center; gap: 14px; }
 .account__name { font-weight: 700; }
