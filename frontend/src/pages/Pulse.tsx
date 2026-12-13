@@ -59,7 +59,7 @@ function GiftToast() {
   return (
     <div className="gift-toast" role="status">
       <Mascot mood="happy" size={44} title="Zigui comemorando" />
-      <span>Alguém te enviou um ZIGUI 💜<br /><small>Acompanhe a luz e respire junto.</small></span>
+      <span>Alguém te enviou um ZIGUI 🧘<br /><small>Acompanhe a luz e respire junto.</small></span>
     </div>
   );
 }

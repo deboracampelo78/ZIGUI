@@ -54,7 +54,7 @@ def page_meta(path: str, query: dict[str, str], base_url: str, page_url: str) ->
         if label:
             gift = parts[0] == "z" or bool(query.get("presente"))
             meta["og:title"] = f"{'Um ZIGUI para você: ' if gift else 'ZIGUI · '}{label}"
-            meta["og:description"] = "Meio minutinho de respiro guiado. Abra, acompanhe a luz e respire junto. 💜"
+            meta["og:description"] = "Meio minutinho de respiro guiado. Abra, acompanhe a luz e respire junto. 🧘"
     return meta
 
 

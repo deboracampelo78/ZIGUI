@@ -55,7 +55,7 @@ export default function CheckinDone({ onCheckin, again, note, onShare }: {
       {note && <p className="checkin__note">{note}</p>}
       <button className="btn btn--block" onClick={() => navigate("/")}>Voltar ao início</button>
       {onShare && (
-        <button className="btn btn--ghost btn--block" onClick={onShare}>💜 Enviar este ZIGUI para alguém</button>
+        <button className="btn btn--ghost btn--block" onClick={onShare}>🧘 Enviar este ZIGUI para alguém</button>
       )}
       {choice === "same" && <button className="btn btn--ghost btn--block" onClick={again}>Fazer outro ZIGUI</button>}
     </section>

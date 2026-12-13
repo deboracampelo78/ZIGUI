@@ -9,7 +9,7 @@ export const GIFT_PARAM = "presente";
 export interface ShareContent {
   url: string;
   title: string;
-  linkName: string; // texto do link clicável (ex.: "ZIGUI · Quero meditar")
+  linkName: string; // texto do link clicável (ex.: "▶ Quero meditar")
   text: string; // mensagem sem o link
   message: string; // mensagem completa, com o link
 }
@@ -17,12 +17,12 @@ export interface ShareContent {
 export function shareContent(config: StateConfig): ShareContent {
   const url = `${window.location.origin}/z/${config.id}`;
   const title = `ZIGUI · ${config.label}`;
-  const text = `Te enviei um ZIGUI 💜 "${config.label}": meio minutinho de respiro guiado.`;
-  return { url, title, linkName: `▶ ${title}`, text, message: `${text} ${url}` };
+  const text = `Te enviei um ZIGUI 🧘 "${config.label}": meio minutinho de respiro guiado.`;
+  return { url, title, linkName: `▶ ${config.label}`, text, message: `${text} ${url}` };
 }
 
 export interface ShareChannel {
-  id: "whatsapp" | "teams" | "email";
+  id: "whatsapp" | "email";
   label: string;
   href: (c: ShareContent) => string;
 }
@@ -31,11 +31,6 @@ const enc = encodeURIComponent;
 
 export const CHANNELS: ShareChannel[] = [
   { id: "whatsapp", label: "WhatsApp", href: (c) => `https://wa.me/?text=${enc(c.message)}` },
-  {
-    id: "teams",
-    label: "Teams",
-    href: (c) => `https://teams.microsoft.com/share?href=${enc(c.url)}&msgText=${enc(c.text)}&preview=true`,
-  },
   { id: "email", label: "E-mail", href: (c) => `mailto:?subject=${enc(c.title)}&body=${enc(c.message)}` },
 ];
 
@@ -59,7 +54,10 @@ const escapeHtml = (s: string) =>
  * clicável com o nome do ZIGUI, sem a URL aparecendo; nos outros, cola o texto com o link curto.
  */
 export async function copyMessage(c: ShareContent): Promise<boolean> {
-  const html = `${escapeHtml(c.text)} <a href="${escapeHtml(c.url)}"><b>${escapeHtml(c.linkName)}</b></a>`;
+  // Só o nome do ZIGUI aparece, clicável: "Te enviei um ZIGUI 🧘 ▶ Quero meditar · meio minutinho…"
+  const html =
+    `Te enviei um ZIGUI 🧘 <a href="${escapeHtml(c.url)}"><b>${escapeHtml(c.linkName)}</b></a>` +
+    ` · meio minutinho de respiro guiado.`;
   try {
     if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
       await navigator.clipboard.write([

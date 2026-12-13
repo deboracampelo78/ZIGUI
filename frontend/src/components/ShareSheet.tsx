@@ -1,11 +1,11 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 import { totalSeconds } from "../pulse/rhythms";
 import { swatch, type StateConfig } from "../zigui";
 import { canNativeShare, CHANNELS, copyMessage, nativeShare, shareContent, type ShareChannel } from "../share";
 import { tap } from "./ui";
 
-const ICONS: Record<ShareChannel["id"] | "copy" | "more", string> = {
+const ICONS: Record<ShareChannel["id"] | "teams" | "copy" | "more", string> = {
   whatsapp: "M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3Z",
   teams: "M9 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm8 1a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM3 20v-4a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v4Zm14 0v-4c0-1-.3-2-1-2.8h2a3 3 0 0 1 3 3V20Z",
   email: "M3 6h18v12H3Zm0 0 9 7 9-7",
@@ -38,7 +38,24 @@ function Icon({ id }: { id: keyof typeof ICONS }) {
 /** Conteúdo da janela "Enviar este ZIGUI": um toque por app. */
 export default function ShareContentView({ config }: { config: StateConfig }) {
   const content = useMemo(() => shareContent(config), [config]);
-  const [copied, setCopied] = useState(false);
+  // Recado depois de copiar (some sozinho).
+  const [notice, setNotice] = useState<{ from: "teams" | "copy"; text: string } | null>(null);
+  const noticeTimer = useRef<number | undefined>(undefined);
+
+  async function copy(from: "teams" | "copy") {
+    tap(10);
+    const ok = await copyMessage(content);
+    setNotice({
+      from,
+      text: !ok
+        ? "Não consegui copiar. Tente o botão de novo."
+        : from === "teams"
+          ? "Copiado! Abra a conversa no Teams e cole (Ctrl+V). Vai só o nome do ZIGUI, clicável."
+          : "Copiado! Cole na conversa. No Teams e no e-mail vai só o nome do ZIGUI, clicável.",
+    });
+    window.clearTimeout(noticeTimer.current);
+    noticeTimer.current = window.setTimeout(() => setNotice(null), 6000);
+  }
 
   return (
     <>
@@ -55,7 +72,17 @@ export default function ShareContentView({ config }: { config: StateConfig }) {
       </div>
 
       <div className="share__grid">
-        {CHANNELS.map((ch) => (
+        {CHANNELS.slice(0, 1).map((ch) => (
+          <a key={ch.id} className="share__btn" href={ch.href(content)} target="_blank" rel="noopener noreferrer" onClick={() => tap(10)}>
+            <Icon id={ch.id} />
+            {ch.label}
+          </a>
+        ))}
+        <button className="share__btn" onClick={() => void copy("teams")}>
+          <Icon id="teams" />
+          {notice?.from === "teams" ? "Copiado!" : "Teams"}
+        </button>
+        {CHANNELS.slice(1).map((ch) => (
           <a
             key={ch.id}
             className="share__btn"
@@ -68,18 +95,9 @@ export default function ShareContentView({ config }: { config: StateConfig }) {
             {ch.label}
           </a>
         ))}
-        <button
-          className="share__btn"
-          onClick={async () => {
-            tap(10);
-            if (await copyMessage(content)) {
-              setCopied(true);
-              window.setTimeout(() => setCopied(false), 4000);
-            }
-          }}
-        >
+        <button className="share__btn" onClick={() => void copy("copy")}>
           <Icon id="copy" />
-          {copied ? "Copiado!" : "Copiar"}
+          {notice?.from === "copy" ? "Copiado!" : "Copiar"}
         </button>
         {canNativeShare() && (
           <button className="share__btn" onClick={() => { tap(10); void nativeShare(content); }}>
@@ -90,9 +108,7 @@ export default function ShareContentView({ config }: { config: StateConfig }) {
       </div>
 
       <p className="small muted share__hint" aria-live="polite">
-        {copied
-          ? "Copiado! Cole na conversa: no Teams e no e-mail vira um link com o nome do ZIGUI."
-          : "Quem receber abre direto este Pulso, sem precisar instalar nem fazer login."}
+        {notice?.text ?? "Quem receber abre direto este Pulso, sem precisar instalar nem fazer login."}
       </p>
     </>
   );
