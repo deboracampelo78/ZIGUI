@@ -122,7 +122,7 @@ export function lanterns(f: Frame) {
   vignette(f, 0.5);
 }
 
-/** Preciso de carinho — Abraço: um coração que pulsa, envolvido por dois braços de luz. */
+/** Carinho — Abraço: um coração que pulsa, envolvido por dois braços de luz. */
 export function embrace(f: Frame) {
   const { ctx, w, h, t, breath, hue } = f;
   const cx = w / 2;
@@ -215,7 +215,7 @@ export function fireflies(f: Frame) {
   vignette(f, 0.5);
 }
 
-/** Me animar — Fogos: fogos coloridos estourando, cada vez mais. */
+/** Ânimo — Fogos: fogos coloridos estourando, cada vez mais. */
 export function fireworks(f: Frame) {
   const { ctx, w, h, t, breath, hue, progress } = f;
   sky(f, [
@@ -268,7 +268,7 @@ export function fireworks(f: Frame) {
   vignette(f, 0.45);
 }
 
-/** Preciso de coragem — Montanha: um ponto de luz sobe a trilha em zigue-zague até o cume. */
+/** Coragem — Montanha: um ponto de luz sobe a trilha em zigue-zague até o cume. */
 export function mountain(f: Frame) {
   const { ctx, w, h, breath, hue, progress } = f;
   const climb = ease(progress * 1.05);

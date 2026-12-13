@@ -56,7 +56,7 @@ export const STATES: StateConfig[] = [
     icon: "M5 5 L9 9 M21 4 L16 9 M4 16 L9 12 M22 16 L17 12 M11 10 a2 2 0 1 0 4 0 a2 2 0 1 0 -4 0",
   },
   {
-    id: "breathe", group: "calm", label: "Preciso respirar", hint: "Bolha · só respirar",
+    id: "breathe", group: "calm", label: "Respirar", hint: "Bolha · só respirar",
     visual: "bubble",
     rhythm: rhythm("coherent", "Coerência cardíaca · 5–5", inhale(5), exhale(5)),
     colors: [195, 270, 330, 150, 45],
@@ -65,9 +65,20 @@ export const STATES: StateConfig[] = [
 
   // ---------- Corpo ----------
   {
-    id: "tired", group: "body", label: "Cansaço", hint: "Nascer do sol · recarregar",
-    visual: "sunrise", rhythm: RHYTHMS.balance, colors: [34, 15, 350, 50],
+    id: "morning", group: "body", label: "Bom dia", hint: "Nascer do sol · despertar",
+    visual: "sunrise",
+    rhythm: rhythm("morning", "Despertar · 4–4",
+      inhale(4, "Inspire o dia novo…"), exhale(4, "Solte devagar…")),
+    colors: [34, 15, 350, 50],
     icon: "M3 16 H23 M7 16 A6 6 0 0 1 19 16 M13 4 V7 M5 8 L7 10 M21 8 L19 10",
+  },
+  {
+    id: "tired", group: "body", label: "Cansaço", hint: "Recarga · recarregar",
+    visual: "recharge",
+    rhythm: rhythm("recharge", "Respiração de recarga · 4–2–4",
+      inhale(4, "Inspire… carregando…"), hold(2, 1, "Segure a energia…"), exhale(4, "Solte o cansaço…")),
+    colors: [150, 190, 95, 45, 280],
+    icon: "M3 5 H19 V15 H3 Z M19 8 H22 V12 H19 M6 8 V12 M9.5 8 V12 M13 8 V12",
   },
   {
     id: "eyes", group: "body", label: "Descansar a vista", hint: "Horizonte · olhar longe",
@@ -79,7 +90,7 @@ export const STATES: StateConfig[] = [
     note: "Regra 20-20-20: a cada 20 minutos de tela, olhe para algo a uns 6 metros por 20 segundos.",
   },
   {
-    id: "sleep", group: "body", label: "Quero dormir", hint: "Noite · desligar",
+    id: "sleep", group: "body", label: "Sono", hint: "Noite · desligar",
     visual: "night",
     rhythm: rhythm("478", "Respiração 4–7–8",
       inhale(4, "Inspire pelo nariz…"), hold(7, 1, "Segure suavemente…"),
@@ -109,7 +120,7 @@ export const STATES: StateConfig[] = [
     note: "Se o desânimo estiver pesado há dias, conversar ajuda. CVV: ligue 188, 24h e gratuito, ou acesse cvv.org.br.",
   },
   {
-    id: "cheer", group: "feelings", label: "Me animar", hint: "Fogos · energia",
+    id: "cheer", group: "feelings", label: "Ânimo", hint: "Fogos · energia",
     visual: "fireworks",
     rhythm: rhythm("energize", "Respiração energizante · 3–3",
       inhale(3, "Inspire fundo!"), exhale(3, "Solte com vontade!")),
@@ -117,7 +128,7 @@ export const STATES: StateConfig[] = [
     icon: "M13 3 V7 M13 13 V17 M3 10 H7 M19 10 H23 M6 4 L8 6 M18 14 L20 16 M20 4 L18 6 M8 14 L6 16",
   },
   {
-    id: "courage", group: "feelings", label: "Preciso de coragem", hint: "Montanha · subir",
+    id: "courage", group: "feelings", label: "Coragem", hint: "Montanha · subir",
     visual: "mountain",
     rhythm: rhythm("courage", "Respiração de força · 4–2–4",
       inhale(4, "Inspire… encha o peito…"), hold(2, 1, "Segure… sinta sua força…"), exhale(4, "Solte… você consegue.")),
@@ -134,7 +145,7 @@ export const STATES: StateConfig[] = [
     note: "Saudade é amor que ficou. Se fizer sentido, que tal mandar uma mensagem para essa pessoa hoje?",
   },
   {
-    id: "selfcare", group: "feelings", label: "Preciso de carinho", hint: "Abraço · acolher",
+    id: "selfcare", group: "feelings", label: "Carinho", hint: "Abraço · acolher",
     visual: "embrace",
     rhythm: rhythm("selfcare", "Autocompaixão · 5–5",
       inhale(5, "Inspire… mão no peito…"), exhale(5, "Solte… você está fazendo o seu melhor.")),
@@ -157,7 +168,7 @@ export const STATES: StateConfig[] = [
     icon: "M4 7 H19 L16 4 M22 13 H7 L10 16",
   },
   {
-    id: "focus", group: "mind", label: "Preciso de foco", hint: "Foco · convergir",
+    id: "focus", group: "mind", label: "Foco", hint: "Foco · convergir",
     visual: "lens",
     rhythm: rhythm("triangle", "Respiração triangular · 4–4–4",
       inhale(4, "Inspire…"), hold(4, 1, "Segure… mire num ponto…"), exhale(4, "Solte… só uma coisa agora.")),
@@ -165,12 +176,12 @@ export const STATES: StateConfig[] = [
     icon: "M13 16 a6 6 0 1 0 0 -12 a6 6 0 1 0 0 12 M13 12 a2 2 0 1 0 0 -4 a2 2 0 1 0 0 4",
   },
   {
-    id: "creative", group: "mind", label: "Quero ideias", hint: "Caleidoscópio · criar",
+    id: "creative", group: "mind", label: "Criatividade", hint: "Caleidoscópio · criar",
     visual: "kaleidoscope", rhythm: RHYTHMS.balance, colors: [280, 20, 170, 50],
     icon: "M13 2 L15 8 L21 8 L16 12 L18 18 L13 14 L8 18 L10 12 L5 8 L11 8 Z",
   },
   {
-    id: "decide", group: "mind", label: "Preciso decidir", hint: "Clareza · assentar",
+    id: "decide", group: "mind", label: "Decisão", hint: "Clareza · assentar",
     visual: "clarity",
     rhythm: rhythm("decide", "Expiração longa · 4–6",
       inhale(4, "Inspire…"), exhale(6, "Solte… deixe assentar…")),
@@ -178,7 +189,7 @@ export const STATES: StateConfig[] = [
     icon: "M13 18 V10 M13 10 L7 4 M13 10 L19 4",
   },
   {
-    id: "meditate", group: "mind", label: "Quero meditar", hint: "Mandala sagrada · presença",
+    id: "meditate", group: "mind", label: "Meditação", hint: "Mandala sagrada · presença",
     visual: "mandala",
     rhythm: rhythm("mindful", "Respiração consciente · 4–2–6",
       inhale(4, "Inspire… perceba o ar…"), hold(2, 1, "Pausa…"), exhale(6, "Solte… apenas observe.")),
@@ -189,7 +200,7 @@ export const STATES: StateConfig[] = [
 
 export const stateConfig = (id: ZiguiState | null) => STATES.find((s) => s.id === id) ?? null;
 
-/** Para quem vai ao Pulso sem escolher: "Preciso respirar". */
+/** Para quem vai ao Pulso sem escolher: "Respirar". */
 export const DEFAULT_PULSE_STATE: ZiguiState = "breathe";
 
 export function pathFor(state: ZiguiState): string {

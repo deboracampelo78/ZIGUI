@@ -215,7 +215,7 @@ export function ember(f: Frame) {
   vignette(f);
 }
 
-/** Preciso respirar — Bolha: uma esfera furta-cor que enche e esvazia. */
+/** Respirar — Bolha: uma esfera furta-cor que enche e esvazia. */
 export function bubble(f: Frame) {
   const { ctx, w, h, t, breath, hue } = f;
   const cx = w / 2;

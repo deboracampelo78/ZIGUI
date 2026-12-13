@@ -135,6 +135,46 @@ input, textarea { font: inherit; color: var(--text); }
 .group__title { font-size: 0.8rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 
 .later { margin-top: auto; padding-top: 16px; }
+
+/* Tela inicial larga: usa a largura toda e cabe na tela sem rolagem. */
+.screen--wide { max-width: none; padding-inline: clamp(16px, 4vw, 56px); }
+.screen--wide .now { gap: 14px; padding-top: 8px; }
+.now__top { display: flex; flex-direction: column; gap: 12px; }
+.screen--wide .now__hero { justify-content: flex-start; gap: 14px; }
+.screen--wide .now__mascot { order: -1; width: 64px; height: auto; margin: 0; }
+.screen--wide .now__hero > div { gap: 4px; }
+.now__groups { display: flex; flex-direction: column; gap: 14px; }
+.now__groups .group { margin-top: 0; }
+.screen--wide .later { padding-top: 4px; }
+
+@media (min-width: 720px) {
+  .now__groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .now__groups .group {
+    padding: 16px; border-radius: var(--radius); background: color-mix(in srgb, var(--surface) 55%, transparent);
+    border: 1px solid var(--border);
+  }
+  .screen--wide .now__mascot { width: 84px; }
+}
+@media (min-width: 1100px) {
+  .now__top { flex-direction: row; align-items: center; justify-content: space-between; gap: 24px; }
+  .now__top .now__row { gap: 20px; }
+  .now__groups { grid-template-columns: repeat(4, minmax(0, 1fr)); align-content: start; }
+  /* Em colunas, cada situação vira uma linha inteira (mais fácil de ler e de clicar). */
+  .now__groups .states { flex-direction: column; flex-wrap: nowrap; }
+  .now__groups .state { width: 100%; min-height: 46px; }
+  .screen--wide .later { max-width: 520px; }
+}
+/* Celular: topo mais enxuto para caber quase tudo sem rolar. */
+@media (max-width: 719px) {
+  .screen--wide .now__hero p { display: none; }
+  .screen--wide .now__mascot { width: 52px; }
+  .screen--wide .now__title { font-size: 1.6rem; }
+  .now__groups { gap: 10px; }
+  .now__groups .group { gap: 6px; }
+  .now__groups .state { min-height: 40px; padding-block: 4px; }
+  .now__groups .state__icon { width: 28px; height: 28px; padding: 5px; }
+  .screen--wide .later { padding-top: 8px; }
+}
 .pro-card {
   display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; cursor: pointer;
   padding: 14px 16px; border-radius: var(--radius); background: transparent;

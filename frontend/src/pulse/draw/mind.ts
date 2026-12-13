@@ -44,7 +44,7 @@ export function neon(f: Frame) {
   vignette(f);
 }
 
-/** Preciso de foco — Foco: anéis convergindo até um ponto que fica cada vez mais nítido. */
+/** Foco — Foco: anéis convergindo até um ponto que fica cada vez mais nítido. */
 export function lens(f: Frame) {
   const { ctx, w, h, t, breath, hue, progress } = f;
   const cx = w / 2;
@@ -85,7 +85,7 @@ export function lens(f: Frame) {
   vignette(f, 0.6);
 }
 
-/** Quero ideias — Caleidoscópio: formas espelhadas que nunca se repetem. */
+/** Criatividade — Caleidoscópio: formas espelhadas que nunca se repetem. */
 export function kaleidoscope(f: Frame) {
   const { ctx, w, h, t, breath, hue } = f;
   const cx = w / 2;
@@ -134,7 +134,7 @@ export function kaleidoscope(f: Frame) {
   vignette(f);
 }
 
-/** Preciso decidir — Clareza: água turva que vai assentando até ficar cristalina. */
+/** Decisão — Clareza: água turva que vai assentando até ficar cristalina. */
 export function clarity(f: Frame) {
   const { ctx, w, h, t, breath, hue, progress } = f;
   const cx = w / 2;
@@ -185,7 +185,7 @@ export function clarity(f: Frame) {
   vignette(f);
 }
 
-/** Quero meditar — Mandala sagrada: a "flor da vida" se desenhando aos poucos. */
+/** Meditação — Mandala sagrada: a "flor da vida" se desenhando aos poucos. */
 export function mandala(f: Frame) {
   const { ctx, w, h, t, breath, hue, progress } = f;
   const cx = w / 2;

@@ -136,18 +136,19 @@ class ZiguiState(StrEnum):
     STUCK = "stuck"  # Travado / Sem foco
     HEADACHE = "headache"  # Dor de cabeça
     HUNGRY = "hungry"  # Fome
-    BREATHE = "breathe"  # Preciso respirar
+    BREATHE = "breathe"  # Respirar
     EYES = "eyes"  # Descansar a vista
-    SLEEP = "sleep"  # Quero dormir
-    CHEER = "cheer"  # Me animar
-    COURAGE = "courage"  # Preciso de coragem
+    SLEEP = "sleep"  # Sono
+    CHEER = "cheer"  # Ânimo
+    COURAGE = "courage"  # Coragem
     LONGING = "longing"  # Saudades
-    SELFCARE = "selfcare"  # Preciso de carinho
+    SELFCARE = "selfcare"  # Carinho
     GRATITUDE = "gratitude"  # Gratidão
-    FOCUS = "focus"  # Preciso de foco
-    CREATIVE = "creative"  # Quero ideias
-    DECIDE = "decide"  # Preciso decidir
-    MEDITATE = "meditate"  # Quero meditar
+    FOCUS = "focus"  # Foco
+    CREATIVE = "creative"  # Criatividade
+    DECIDE = "decide"  # Decisão
+    MEDITATE = "meditate"  # Meditação
+    MORNING = "morning"  # Bom dia
 
 
 class ZiguiMode(StrEnum):

@@ -9,7 +9,7 @@ export const GIFT_PARAM = "presente";
 export interface ShareContent {
   url: string;
   title: string;
-  linkName: string; // texto do link clicável (ex.: "▶ Quero meditar")
+  linkName: string; // texto do link clicável (ex.: "▶ Meditação")
   text: string; // mensagem sem o link
   message: string; // mensagem completa, com o link
 }
@@ -60,7 +60,7 @@ const escapeHtml = (s: string) =>
  * clicável com o nome do ZIGUI, sem a URL aparecendo; nos outros, cola o texto com o link curto.
  */
 export async function copyMessage(c: ShareContent): Promise<boolean> {
-  // Só o nome do ZIGUI aparece, clicável: "Te enviei um ZIGUI 🧘 ▶ Quero meditar · meio minutinho…"
+  // Só o nome do ZIGUI aparece, clicável: "Te enviei um ZIGUI 🧘 ▶ Meditação · meio minutinho…"
   const html =
     `Te enviei um ZIGUI 🧘 <a href="${escapeHtml(c.url)}"><b>${escapeHtml(c.linkName)}</b></a>` +
     ` · meio minutinho de respiro guiado.`;

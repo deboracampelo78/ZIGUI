@@ -2,7 +2,6 @@ import type React from "react";
 import { useNavigate } from "react-router-dom";
 
 import Mascot from "../brand/Mascot";
-import ProFeature from "../components/ProFeature";
 import TopBar from "../components/TopBar";
 import { tap } from "../components/ui";
 import { useZiguiCount } from "../hooks/useZiguiCount";
@@ -37,24 +36,27 @@ export default function Now() {
   }
 
   return (
-    <div className="screen">
+    <div className="screen screen--wide">
       <TopBar />
       <main className="now">
-        <div className="now__hero">
-          <div>
-            <h1 className="now__title">Como você está agora?</h1>
-            <p className="muted">Escolha o que mais combina. Cada situação tem o seu próprio Pulso.</p>
+        <div className="now__top">
+          <div className="now__hero">
+            <Mascot mood="calm" size={92} className="now__mascot" title="Zigui meditando" />
+            <div>
+              <h1 className="now__title">Como você está agora?</h1>
+              <p className="muted">Escolha o que mais combina. Cada situação tem o seu próprio Pulso.</p>
+            </div>
           </div>
-          <Mascot mood="calm" size={92} className="now__mascot" title="Zigui meditando" />
+
+          <div className="now__row">
+            <p className="counter counter--top" aria-live="polite">
+              <span className="counter__num">{count}</span> {count === 1 ? "ZIGUI hoje" : "ZIGUIs hoje"}
+            </p>
+            <button className="surprise" onClick={() => go(surprise(lastSurprise()))}>✦ Surpreenda-me</button>
+          </div>
         </div>
 
-        <div className="now__row">
-          <p className="counter counter--top" aria-live="polite">
-            <span className="counter__num">{count}</span> {count === 1 ? "ZIGUI hoje" : "ZIGUIs hoje"}
-          </p>
-          <button className="surprise" onClick={() => go(surprise(lastSurprise()))}>✦ Surpreenda-me</button>
-        </div>
-
+        <div className="now__groups">
         {GROUPS.map((g) => (
           <section key={g.id} className="group" aria-labelledby={`g-${g.id}`}>
             <h2 id={`g-${g.id}`} className="group__title">{g.label}</h2>
@@ -76,24 +78,9 @@ export default function Now() {
             </div>
           </section>
         ))}
-
-        <section className="later" aria-label="Em breve">
-          <ProFeature
-            title="Mapa de Padrões"
-            text="Veja em que horários e situações você mais precisa de um respiro."
-            icon={<MapIcon />}
-          />
-        </section>
+        </div>
       </main>
     </div>
   );
 }
 
-function MapIcon() {
-  return (
-    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z M9 4v14 M15 6v14" fill="none" stroke="currentColor" strokeWidth="1.8"
-        strokeLinejoin="round" />
-    </svg>
-  );
-}

@@ -3,7 +3,7 @@
  * O desenho de cada um fica em pulse/draw/, separado por grupo.
  */
 import { anchor, bubble, constellation, ember, thread, tide } from "./draw/calm";
-import { drops, fog, horizon, night, sunrise } from "./draw/body";
+import { drops, fog, horizon, night, recharge, sunrise } from "./draw/body";
 import type { Draw } from "./draw/core";
 import { bloom, embrace, fireflies, fireworks, lanterns, mountain } from "./draw/feelings";
 import { clarity, kaleidoscope, lens, mandala, neon } from "./draw/mind";
@@ -24,6 +24,7 @@ const list: Visual[] = [
   { id: "ember", name: "Brasa", draw: ember },
   { id: "bubble", name: "Bolha", draw: bubble },
   { id: "sunrise", name: "Nascer do sol", draw: sunrise },
+  { id: "recharge", name: "Recarga", draw: recharge },
   { id: "fog", name: "Buraco negro", draw: fog },
   { id: "drops", name: "Gotas", draw: drops },
   { id: "horizon", name: "Horizonte", draw: horizon },

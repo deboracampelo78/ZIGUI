@@ -9,10 +9,10 @@ PWA de **micro-respiro e reset de contexto** (45s a 120s) para trocas entre tare
 
   | Grupo | Situação → Pulso |
   |---|---|
-  | Acalmar | Mente acelerada → Fio · Ansiedade → Maré · Pânico → Âncora · Irritação → Brasa · Sobrecarga → Constelação · Preciso respirar → Bolha |
-  | Corpo | Cansaço → Nascer do sol · Descansar a vista → Horizonte · Quero dormir → Noite · Dor de cabeça → Buraco negro (na névoa) · Fome → Gotas |
-  | Sentimentos | Desânimo → Flor · Me animar → Fogos · Preciso de coragem → Montanha · Saudades → Lanternas · Preciso de carinho → Abraço · Gratidão → Vaga-lumes |
-  | Foco & mente | Mudança de tarefa → Neon · Preciso de foco → Foco · Quero ideias → Caleidoscópio · Preciso decidir → Clareza · Quero meditar → Mandala sagrada |
+  | Acalmar | Mente acelerada → Fio · Ansiedade → Maré · Pânico → Âncora · Irritação → Brasa · Sobrecarga → Constelação · Respirar → Bolha |
+  | Corpo | Bom dia → Nascer do sol · Cansaço → Recarga · Descansar a vista → Horizonte · Sono → Noite · Dor de cabeça → Buraco negro (na névoa) · Fome → Gotas |
+  | Sentimentos | Desânimo → Flor · Ânimo → Fogos · Coragem → Montanha · Saudades → Lanternas · Carinho → Abraço · Gratidão → Vaga-lumes |
+  | Foco & mente | Mudança de tarefa → Neon · Foco → Foco · Criatividade → Caleidoscópio · Decisão → Clareza · Meditação → Mandala sagrada |
 
   **Para criar uma situação nova:** desenhe o Pulso em `pulse/draw/`, registre em `pulse/visuals.ts`, adicione em `STATES` (`zigui.ts`) e o valor em `ZiguiState` (backend `app/core/domain.py` + uma migration que chama `sync_schema`).
 - **PRO (em breve):** "Mapa de Padrões" — clicar leva ao login ou ao upgrade.

@@ -1,9 +1,9 @@
 /** Pulsos do grupo "Corpo". */
 import {
-  ambient, ease, glowSprite, hills, hsla, lerp, light, rand, sky, stars, TAU, vignette, type Frame,
+  ambient, clamp01, ease, glowSprite, glowStroke, hills, hsla, lerp, light, rand, sky, stars, TAU, vignette, type Frame,
 } from "./core";
 
-/** Cansaço — Nascer do sol: o sol sobe e o céu passa da madrugada ao dourado. */
+/** Bom dia — Nascer do sol: o sol sobe e o céu passa da madrugada ao dourado. */
 export function sunrise(f: Frame) {
   const { ctx, w, h, t, breath, hue, progress } = f;
   const rise = ease(progress * 1.15);
@@ -48,6 +48,121 @@ export function sunrise(f: Frame) {
   hills(f, 0.78, 0.05, 0.9, 0, hsla(lerp(250, hue + 340, rise * 0.6), 30, lerp(8, 20, rise), 0.85));
   hills(f, 0.86, 0.04, 0.6, 2, hsla(lerp(250, hue + 340, rise * 0.6), 30, lerp(5, 12, rise), 1));
   vignette(f, 0.35);
+}
+
+/** Contorno de cápsula (retângulo com pontas arredondadas). */
+function capsulePath(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
+  const r = w / 2;
+  ctx.beginPath();
+  ctx.moveTo(x, y + r);
+  ctx.arc(x + r, y + r, r, Math.PI, 0);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.arc(x + r, y + h - r, r, 0, Math.PI);
+  ctx.closePath();
+}
+
+/**
+ * Cansaço — Recarga: uma cápsula de luz que vai enchendo a cada respiração. Ao inspirar o
+ * líquido sobe e brilha; bolhinhas sobem por dentro; no fim fica "carregada" e solta faíscas.
+ */
+export function recharge(f: Frame) {
+  const { ctx, w, h, t, breath, hue, progress } = f;
+  ambient(f, w / 2, h * 0.42, { dust: true, sat: 40, glowA: 0.8 });
+
+  const mn = Math.min(w, h * 0.78);
+  const cw = mn * 0.26;
+  const ch = mn * 0.58;
+  const x = w / 2 - cw / 2;
+  const y = h * 0.42 - ch / 2;
+  const charge = lerp(0.1, 1, ease(progress * 1.08)); // nível da sessão
+  const level = clamp01(charge * (0.9 + 0.1 * breath)); // respira junto
+  const full = clamp01((progress - 0.88) / 0.12);
+
+  // Halo atrás da cápsula: cresce ao inspirar e com a carga.
+  ctx.globalCompositeOperation = "lighter";
+  light(ctx, glowSprite(hue, 60, 80), w / 2, h * 0.42, mn * (0.45 + 0.12 * breath) * (0.7 + 0.5 * charge),
+    0.18 + 0.2 * breath + 0.25 * full);
+  ctx.globalCompositeOperation = "source-over";
+
+  // Vidro: fundo escuro translúcido.
+  capsulePath(ctx, x, y, cw, ch);
+  ctx.fillStyle = hsla(hue, 30, 8, 0.75);
+  ctx.fill();
+
+  // Líquido de luz (recortado pela cápsula), com superfície ondulando.
+  ctx.save();
+  capsulePath(ctx, x, y, cw, ch);
+  ctx.clip();
+  const top = y + ch * (1 - level);
+  const g = ctx.createLinearGradient(0, top, 0, y + ch);
+  g.addColorStop(0, hsla(hue + 10, 90, 68 + 8 * breath, 0.95));
+  g.addColorStop(1, hsla(hue - 15, 85, 38, 0.95));
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(x - 2, y + ch + 2);
+  for (let i = 0; i <= 24; i++) {
+    const px = x + (cw * i) / 24;
+    const wave = Math.sin(i * 0.6 + t * 2.1) * cw * 0.035 + Math.sin(i * 0.25 - t * 1.3) * cw * 0.025;
+    ctx.lineTo(px, top + wave * (1 - full * 0.6));
+  }
+  ctx.lineTo(x + cw + 2, y + ch + 2);
+  ctx.closePath();
+  ctx.fill();
+
+  // Bolhinhas subindo dentro do líquido (mais rápidas ao inspirar).
+  ctx.globalCompositeOperation = "lighter";
+  for (let i = 0; i < 18; i++) {
+    const speed = 0.06 + rand(i) * 0.08;
+    const k = (rand(i + 9) + t * speed * (0.8 + 0.6 * breath)) % 1;
+    const by = y + ch - k * ch;
+    if (by < top) continue;
+    const bx = x + cw * (0.2 + 0.6 * rand(i + 3)) + Math.sin(t * 1.5 + i) * cw * 0.05;
+    light(ctx, glowSprite(hue + 20, 85, 50), bx, by, cw * (0.05 + 0.05 * rand(i + 5)), 0.5);
+  }
+  // Brilho na superfície.
+  light(ctx, glowSprite(hue + 15, 85, 80), w / 2, top, cw * (0.9 + 0.3 * breath), 0.35 + 0.25 * breath);
+  ctx.globalCompositeOperation = "source-over";
+  // Reflexo do vidro.
+  const shine = ctx.createLinearGradient(x, 0, x + cw, 0);
+  shine.addColorStop(0, "rgba(255,255,255,0)");
+  shine.addColorStop(0.2, "rgba(255,255,255,0.10)");
+  shine.addColorStop(0.32, "rgba(255,255,255,0)");
+  ctx.fillStyle = shine;
+  ctx.fillRect(x, y, cw, ch);
+  ctx.restore();
+
+  // Contorno da cápsula e "polo" no topo.
+  glowStroke(ctx, () => capsulePath(ctx, x, y, cw, ch), hue + 10, Math.max(1.5, mn * 0.006), 0.55 + 0.3 * breath, 70);
+  const capW = cw * 0.36;
+  const capH = mn * 0.03;
+  ctx.fillStyle = hsla(hue + 10, 60, 55 + 20 * full, 0.9);
+  ctx.beginPath();
+  ctx.roundRect(w / 2 - capW / 2, y - capH * 1.2, capW, capH, capH / 2);
+  ctx.fill();
+
+  // Marcas de carga ao lado (acendem conforme enche).
+  for (let i = 0; i < 5; i++) {
+    const on = level >= (i + 0.5) / 5;
+    const my = y + ch - (ch * (i + 0.5)) / 5;
+    ctx.fillStyle = on ? hsla(hue + 10, 90, 70, 0.9) : hsla(hue, 20, 40, 0.35);
+    ctx.beginPath();
+    ctx.roundRect(x + cw + mn * 0.03, my - mn * 0.006, mn * 0.035, mn * 0.012, mn * 0.006);
+    ctx.fill();
+  }
+
+  // Carregada: faíscas subindo em volta.
+  if (full > 0) {
+    ctx.globalCompositeOperation = "lighter";
+    for (let i = 0; i < 26; i++) {
+      const k = (rand(i + 40) + t * (0.15 + rand(i) * 0.2)) % 1;
+      const a = rand(i + 70) * TAU;
+      const rr = mn * (0.2 + 0.25 * k);
+      light(ctx, glowSprite(hue + 30, 85, 70), w / 2 + Math.cos(a) * rr, h * 0.42 + Math.sin(a) * rr * 0.9 - k * mn * 0.15,
+        mn * 0.012, full * (1 - k) * 0.9);
+    }
+    ctx.globalCompositeOperation = "source-over";
+  }
+  vignette(f, 0.4);
 }
 
 /**
@@ -268,7 +383,7 @@ function slowStars(f: Frame) {
   ctx.globalCompositeOperation = "source-over";
 }
 
-/** Quero dormir — Noite: lua crescente, nuvens passando e a tela escurecendo aos poucos. */
+/** Sono — Noite: lua crescente, nuvens passando e a tela escurecendo aos poucos. */
 export function night(f: Frame) {
   const { ctx, w, h, t, breath, hue, progress } = f;
   sky(f, [

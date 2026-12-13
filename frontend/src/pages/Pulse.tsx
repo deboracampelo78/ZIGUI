@@ -40,7 +40,7 @@ export default function Pulse() {
       setParams(clean, { replace: true }); // recarregar a página não mostra o aviso de novo
     }
   }, [params, setParams]);
-  // Sem situação (ou uma que não existe mais): vai para "Preciso respirar".
+  // Sem situação (ou uma que não existe mais): vai para "Respirar".
   if (!config) {
     return <Navigate to={pathFor(DEFAULT_PULSE_STATE)} replace />;
   }
