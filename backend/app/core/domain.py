@@ -135,7 +135,7 @@ class ZiguiState(StrEnum):
     SWITCH = "switch"  # Mudança de tarefa
     STUCK = "stuck"  # Travado / Sem foco
     HEADACHE = "headache"  # Dor de cabeça
-    HUNGRY = "hungry"  # Fome
+    HUNGRY = "hungry"  # Tomar água
     BREATHE = "breathe"  # Respirar
     EYES = "eyes"  # Descansar a vista
     SLEEP = "sleep"  # Sono

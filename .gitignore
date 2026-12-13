@@ -13,3 +13,6 @@ dev-dist/
 
 # Configurações pessoais do Claude Code (não versionar)
 .claude/settings.local.json
+
+# Cache de compilação do TypeScript
+*.tsbuildinfo

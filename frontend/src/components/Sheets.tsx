@@ -5,6 +5,7 @@ import GoogleButton from "../session/GoogleButton";
 import { useAuth } from "../session/userSession";
 import Mascot from "../brand/Mascot";
 import type { StateConfig } from "../zigui";
+import InstallSheet from "./InstallSheet";
 import ShareContentView from "./ShareSheet";
 import { Avatar, PlanBadge } from "./ui";
 
@@ -12,6 +13,7 @@ type SheetRequest = (
   | { kind: "account" }
   | { kind: "pro"; feature: string }
   | { kind: "share"; config: StateConfig }
+  | { kind: "install" }
 ) & { onClose?: () => void };
 
 const SheetContext = createContext<(req: SheetRequest) => void>(() => undefined);
@@ -20,7 +22,7 @@ const SheetContext = createContext<(req: SheetRequest) => void>(() => undefined)
 export const useSheet = () => useContext(SheetContext);
 
 const sheetLabel = (req: SheetRequest) =>
-  req.kind === "account" ? "Conta" : req.kind === "pro" ? req.feature : "Enviar ZIGUI";
+  req.kind === "account" ? "Conta" : req.kind === "pro" ? req.feature : req.kind === "install" ? "Baixar no celular" : "Enviar ZIGUI";
 
 export function SheetProvider({ children }: { children: ReactNode }) {
   const [req, setReq] = useState<SheetRequest | null>(null);
@@ -38,6 +40,7 @@ export function SheetProvider({ children }: { children: ReactNode }) {
           {req.kind === "account" && <AccountContent onDone={close} />}
           {req.kind === "pro" && <ProContent feature={req.feature} onDone={close} />}
           {req.kind === "share" && <ShareContentView config={req.config} />}
+          {req.kind === "install" && <InstallSheet onDone={close} />}
         </Sheet>
       )}
     </SheetContext.Provider>

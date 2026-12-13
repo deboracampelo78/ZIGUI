@@ -9,8 +9,8 @@ PWA de **micro-respiro e reset de contexto** (45s a 120s) para trocas entre tare
 
   | Grupo | Situação → Pulso |
   |---|---|
-  | Acalmar | Mente acelerada → Fio · Ansiedade → Maré · Pânico → Âncora · Irritação → Brasa · Sobrecarga → Constelação · Respirar → Bolha |
-  | Corpo | Bom dia → Nascer do sol · Cansaço → Recarga · Descansar a vista → Horizonte · Sono → Noite · Dor de cabeça → Buraco negro (na névoa) · Fome → Gotas |
+  | Acalmar | Mente acelerada → Fio · Ansiedade → Maré · Pânico → Pena · Irritação → Brasa · Sobrecarga → Constelação · Respirar → Bolha |
+  | Corpo | Bom dia → Nascer do sol · Cansaço → Recarga · Descansar a vista → Horizonte · Sono → Noite · Dor de cabeça → Buraco negro (na névoa) · Tomar água → Gotas |
   | Sentimentos | Desânimo → Flor · Ânimo → Fogos · Coragem → Montanha · Saudades → Lanternas · Carinho → Abraço · Gratidão → Vaga-lumes |
   | Foco & mente | Mudança de tarefa → Neon · Foco → Foco · Criatividade → Caleidoscópio · Decisão → Clareza · Meditação → Mandala sagrada |
 

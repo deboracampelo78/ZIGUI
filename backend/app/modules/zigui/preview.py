@@ -22,7 +22,7 @@ STATE_LABELS: dict[ZiguiState, str] = {
     ZiguiState.EYES: "Descansar a vista",
     ZiguiState.SLEEP: "Sono",
     ZiguiState.HEADACHE: "Dor de cabeça",
-    ZiguiState.HUNGRY: "Fome",
+    ZiguiState.HUNGRY: "Tomar água",
     ZiguiState.LOW: "Desânimo",
     ZiguiState.CHEER: "Ânimo",
     ZiguiState.COURAGE: "Coragem",

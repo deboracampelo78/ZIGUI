@@ -5,6 +5,7 @@
 import { anchor, bubble, constellation, ember, thread, tide } from "./draw/calm";
 import { drops, fog, horizon, night, recharge, sunrise } from "./draw/body";
 import type { Draw } from "./draw/core";
+import type { PostFx } from "./draw/post";
 import { bloom, embrace, fireflies, fireworks, lanterns, mountain } from "./draw/feelings";
 import { clarity, kaleidoscope, lens, mandala, neon } from "./draw/mind";
 
@@ -14,21 +15,23 @@ export interface Visual {
   id: string;
   name: string;
   draw: Draw;
+  /** Ajuste do acabamento de cinema deste Pulso (padrões em draw/post.ts). */
+  fx?: PostFx;
 }
 
 const list: Visual[] = [
   { id: "thread", name: "Fio", draw: thread },
   { id: "tide", name: "Maré", draw: tide },
-  { id: "anchor", name: "Âncora", draw: anchor },
+  { id: "anchor", name: "Pena", draw: anchor },
   { id: "constellation", name: "Constelação", draw: constellation },
   { id: "ember", name: "Brasa", draw: ember },
   { id: "bubble", name: "Bolha", draw: bubble },
   { id: "sunrise", name: "Nascer do sol", draw: sunrise },
   { id: "recharge", name: "Recarga", draw: recharge },
-  { id: "fog", name: "Buraco negro", draw: fog },
+  { id: "fog", name: "Buraco negro", draw: fog, fx: { bokeh: 0, bloom: 0.6 } },
   { id: "drops", name: "Gotas", draw: drops },
-  { id: "horizon", name: "Horizonte", draw: horizon },
-  { id: "night", name: "Noite", draw: night },
+  { id: "horizon", name: "Horizonte", draw: horizon, fx: { bokeh: 0.3 } },
+  { id: "night", name: "Noite", draw: night, fx: { bokeh: 0.3 } },
   { id: "bloom", name: "Flor", draw: bloom },
   { id: "lanterns", name: "Lanternas", draw: lanterns },
   { id: "embrace", name: "Abraço", draw: embrace },

@@ -80,6 +80,37 @@ input, textarea { font: inherit; color: var(--text); }
   padding: 6px 12px; cursor: pointer; font-size: 0.875rem; color: var(--muted);
 }
 .topbar__account { padding: 3px 3px 3px 10px; }
+.topbar__actions { display: flex; align-items: center; gap: 10px; }
+
+/* Botão chamativo "Baixar no celular": degradê da marca, brilho que passa e leve pulsar. */
+.download-btn {
+  position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 8px;
+  padding: 10px 18px; border: 0; border-radius: 999px; cursor: pointer;
+  font-weight: 800; font-size: 0.95rem; color: #fff; letter-spacing: 0.01em;
+  background: linear-gradient(135deg, #8c7fff 0%, #5b4bdb 55%, #ff9db5 130%);
+  box-shadow: 0 6px 22px rgba(91, 75, 219, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  animation: download-pulse 2.6s ease-in-out infinite;
+  transition: transform 140ms ease;
+}
+.download-btn::after {
+  content: ""; position: absolute; inset: 0; transform: translateX(-120%);
+  background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.45) 50%, transparent 70%);
+  animation: download-shine 3.2s ease-in-out infinite;
+}
+.download-btn:hover { transform: translateY(-1px) scale(1.03); }
+.download-btn:active { transform: scale(0.96); }
+@keyframes download-pulse {
+  0%, 100% { box-shadow: 0 6px 22px rgba(91, 75, 219, 0.45), 0 0 0 0 rgba(140, 127, 255, 0.55), inset 0 1px 0 rgba(255,255,255,0.35); }
+  50% { box-shadow: 0 6px 22px rgba(91, 75, 219, 0.45), 0 0 0 8px rgba(140, 127, 255, 0), inset 0 1px 0 rgba(255,255,255,0.35); }
+}
+@keyframes download-shine { 0%, 55% { transform: translateX(-120%); } 85%, 100% { transform: translateX(120%); } }
+
+/* Janela "Baixar no celular" */
+.install__title, .install__lead { text-align: center; padding-right: 0; }
+.install__qr { align-self: center; padding: 12px; border-radius: 20px; background: #fff; box-shadow: var(--shadow); }
+.install__qr img { display: block; width: 200px; height: 200px; image-rendering: pixelated; }
+.install__steps { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; line-height: 1.45; }
+.install__inline { vertical-align: -4px; color: var(--primary); }
 .topbar__login:hover, .topbar__account:hover { color: var(--text); border-color: var(--muted); }
 
 .avatar { border-radius: 50%; object-fit: cover; display: inline-block; }
@@ -174,6 +205,7 @@ input, textarea { font: inherit; color: var(--text); }
   .now__groups .state { min-height: 40px; padding-block: 4px; }
   .now__groups .state__icon { width: 28px; height: 28px; padding: 5px; }
   .screen--wide .later { padding-top: 8px; }
+  .download-btn { padding: 8px 14px; font-size: 0.85rem; }
 }
 .pro-card {
   display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; cursor: pointer;

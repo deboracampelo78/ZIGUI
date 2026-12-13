@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
+import { postProcess } from "./draw/post";
 import type { Visual } from "./visuals";
 
 /**
@@ -56,10 +57,15 @@ export default function PulseCanvas({ visual, t, total, breathAt, hue, running, 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = "source-over";
-    visual.draw({
+    const frame = {
       ctx, w: size.w, h: size.h, t, total, progress: Math.min(1, t / total),
       breath: breathAt(t), breathAt, hue: shownHue.current,
-    });
+    };
+    visual.draw(frame);
+    // Acabamento "de cinema" (bloom, profundidade de campo, granulação, vinheta).
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = "source-over";
+    postProcess(frame, c, visual.fx);
   });
 
   return (

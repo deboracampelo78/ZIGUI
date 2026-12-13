@@ -40,9 +40,9 @@ export const STATES: StateConfig[] = [
     icon: "M2 12 C 5 8, 8 8, 10 12 S 15 16, 18 12 S 22 8, 24 12",
   },
   {
-    id: "panic", group: "calm", label: "Pânico", hint: "Âncora · firmar",
-    visual: "anchor", rhythm: RHYTHMS.sigh, colors: [212, 180, 250, 140],
-    icon: "M13 3 V15 M8 10 C8 16, 18 16, 18 10 M10 5 H16",
+    id: "panic", group: "calm", label: "Pânico", hint: "Pena · desacelerar",
+    visual: "anchor", rhythm: RHYTHMS.sigh, colors: [205, 185, 225, 160],
+    icon: "M19 3 C11 4, 7 10, 7 17 M7 17 C12 16, 17 12, 19 3 M9 13 L13 11 M10 9.5 L15 7.5",
     note: "Isso passa. Se as crises forem frequentes, vale conversar com um profissional de saúde. Em emergência, ligue 192 (SAMU).",
   },
   {
@@ -106,10 +106,10 @@ export const STATES: StateConfig[] = [
     note: "Beba um copo d’água e descanse os olhos da tela. Se a dor for muito forte, diferente do normal ou não passar, procure atendimento médico.",
   },
   {
-    id: "hungry", group: "body", label: "Fome", hint: "Gotas · pausa consciente",
+    id: "hungry", group: "body", label: "Tomar água", hint: "Gotas · hidratar",
     visual: "drops", rhythm: RHYTHMS.calm, colors: [196, 170, 230, 140],
     icon: "M13 3 C13 3, 7 10, 7 13 A6 6 0 0 0 19 13 C19 10, 13 3, 13 3 Z",
-    note: "Fome é um sinal do corpo, não falta de foco. Que tal um copo d’água e um lanche antes da próxima tarefa?",
+    note: "Água ajuda a manter o foco e a disposição. Que tal encher o copo agora, antes da próxima tarefa?",
   },
 
   // ---------- Sentimentos ----------
