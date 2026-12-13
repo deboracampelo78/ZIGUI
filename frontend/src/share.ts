@@ -22,7 +22,7 @@ export function shareContent(config: StateConfig): ShareContent {
 }
 
 export interface ShareChannel {
-  id: "whatsapp" | "email";
+  id: "whatsapp" | "teams" | "email";
   label: string;
   href: (c: ShareContent) => string;
 }
@@ -31,6 +31,12 @@ const enc = encodeURIComponent;
 
 export const CHANNELS: ShareChannel[] = [
   { id: "whatsapp", label: "WhatsApp", href: (c) => `https://wa.me/?text=${enc(c.message)}` },
+  {
+    // Janela "Compartilhar no Teams": escolhe a pessoa, grupo ou canal e envia direto.
+    id: "teams",
+    label: "Teams",
+    href: (c) => `https://teams.microsoft.com/share?href=${enc(c.url)}&msgText=${enc(c.text)}&preview=true`,
+  },
   { id: "email", label: "E-mail", href: (c) => `mailto:?subject=${enc(c.title)}&body=${enc(c.message)}` },
 ];
 
