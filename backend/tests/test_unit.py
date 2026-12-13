@@ -115,7 +115,8 @@ def test_share_preview_has_state_title_and_absolute_image(tmp_path):
 
     (tmp_path / "index.html").write_text(
         '<html><head><meta property="og:title" content="ZIGUI" />'
-        '<meta property="og:image" content="/pwa-512x512.png" /></head><body></body></html>',
+        '<meta property="og:image" content="/pwa-512x512.png" /><title>Zigui</title>'
+        '<meta name="description" content="Zigui padrão" /></head><body></body></html>',
         encoding="utf-8",
     )
     app = FastAPI()
@@ -125,6 +126,8 @@ def test_share_preview_has_state_title_and_absolute_image(tmp_path):
     gift = client.get("/pulso?estado=eyes&presente=1").text
     assert 'content="Um ZIGUI para você: Descansar a vista"' in gift
     assert 'content="https://zigui.exemplo/pwa-512x512.png"' in gift
+    assert "<title>Um ZIGUI para você: Descansar a vista</title>" in gift  # Teams usa o <title>
+    assert "Zigui padrão" not in gift
     assert 'property="og:url" content="https://zigui.exemplo/pulso?estado=eyes&amp;presente=1"' in gift
     assert 'content="ZIGUI"' in client.get("/pulso?estado=nao-existe").text  # sem situação: título padrão
     assert "<script>" not in client.get('/pulso?estado=eyes&x="><script>').text  # sem injeção de HTML

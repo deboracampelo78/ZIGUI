@@ -36,6 +36,8 @@ STATE_LABELS: dict[ZiguiState, str] = {
 }
 
 _META = re.compile(r'(<meta\s+(?:property|name)="(og:[a-z_]+)"\s+content=")([^"]*)(")')
+_TITLE = re.compile(r"<title>[^<]*</title>")
+_DESC = re.compile(r'(<meta\s+name="description"\s+content=")([^"]*)(")')
 
 
 def page_meta(path: str, query: dict[str, str], base_url: str, page_url: str) -> dict[str, str]:
@@ -61,6 +63,12 @@ def render_index(template: str, meta: dict[str, str]) -> str:
         return m.group(0) if value is None else f"{m.group(1)}{html.escape(value, quote=True)}{m.group(4)}"
 
     out = _META.sub(sub, template)
+    # Alguns apps (ex.: Teams) usam <title> e a descrição comum em vez das tags og:*.
+    if "og:title" in meta:
+        out = _TITLE.sub(f"<title>{html.escape(meta['og:title'])}</title>", out, count=1)
+    if "og:description" in meta:
+        desc = html.escape(meta["og:description"], quote=True)
+        out = _DESC.sub(lambda m: f"{m.group(1)}{desc}{m.group(3)}", out, count=1)
     if "og:url" in meta and 'property="og:url"' not in out:
         tag = f'<meta property="og:url" content="{html.escape(meta["og:url"], quote=True)}" />'
         out = out.replace("</head>", f"    {tag}\n  </head>", 1)
