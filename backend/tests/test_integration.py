@@ -170,7 +170,7 @@ async def test_migrations_are_idempotent(db):
     from migrations.runner import applied_versions, migrate_up
 
     assert await migrate_up(db) == []
-    assert {"0001", "0002", "0003", "0004", "0005", "0006"} <= await applied_versions(db)
+    assert {"0001", "0002", "0003", "0004", "0005", "0006", "0007", "0008"} <= await applied_versions(db)
     indexes = await db[Col.JOURNEYS].index_information()
     assert {"user_id", "user_status_id", "user_template"} <= set(indexes)
     assert "uniq_google_sub" in await db[Col.USERS].index_information()

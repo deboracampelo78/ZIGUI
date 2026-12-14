@@ -46,7 +46,7 @@ export const STATES: StateConfig[] = [
     note: "Isso passa. Se as crises forem frequentes, vale conversar com um profissional de saúde. Em emergência, ligue 192 (SAMU).",
   },
   {
-    id: "angry", group: "calm", label: "Irritação", hint: "Brasa · esfriar",
+    id: "angry", group: "calm", label: "Acabar com a irritação", hint: "Brasa · esfriar",
     visual: "ember", rhythm: RHYTHMS.cool, colors: [205, 175, 250, 280], tint: 8,
     icon: "M13 18 C7 18, 7 11, 11 8 C11 11, 13 11, 13 9 C13 6, 15 4, 16 3 C17 8, 20 10, 19 14 C18 17, 16 18, 13 18 Z",
   },
@@ -61,6 +61,14 @@ export const STATES: StateConfig[] = [
     rhythm: rhythm("coherent", "Coerência cardíaca · 5–5", inhale(5), exhale(5)),
     colors: [195, 270, 330, 150, 45],
     icon: "M13 17 a6 6 0 1 0 0 -12 a6 6 0 1 0 0 12 M10 9 a2 1 -40 1 0 2 -1",
+  },
+  {
+    id: "rain", group: "calm", label: "Chuva que acalma", hint: "Chuva · acalmar a alma",
+    visual: "rain",
+    rhythm: rhythm("rain", "Respiração da chuva · 4–6",
+      inhale(4, "Inspire o cheiro da chuva…"), exhale(6, "Solte… deixe a chuva lavar…")),
+    colors: [210, 190, 240, 165, 280],
+    icon: "M7 11 A4 4 0 0 1 9 4 A5 5 0 0 1 18 5 A3.5 3.5 0 0 1 19 11 Z M9 14 L8 17 M13 14 L12 17 M17 14 L16 17",
   },
 
   // ---------- Corpo ----------
@@ -90,7 +98,7 @@ export const STATES: StateConfig[] = [
     note: "Regra 20-20-20: a cada 20 minutos de tela, olhe para algo a uns 6 metros por 20 segundos.",
   },
   {
-    id: "sleep", group: "body", label: "Sono", hint: "Noite · desligar",
+    id: "sleep", group: "body", label: "Boa noite", hint: "Noite · desligar",
     visual: "night",
     rhythm: rhythm("478", "Respiração 4–7–8",
       inhale(4, "Inspire pelo nariz…"), hold(7, 1, "Segure suavemente…"),
@@ -106,9 +114,12 @@ export const STATES: StateConfig[] = [
     note: "Beba um copo d’água e descanse os olhos da tela. Se a dor for muito forte, diferente do normal ou não passar, procure atendimento médico.",
   },
   {
-    id: "hungry", group: "body", label: "Tomar água", hint: "Gotas · hidratar",
-    visual: "drops", rhythm: RHYTHMS.calm, colors: [196, 170, 230, 140],
-    icon: "M13 3 C13 3, 7 10, 7 13 A6 6 0 0 0 19 13 C19 10, 13 3, 13 3 Z",
+    id: "hungry", group: "body", label: "Tomar água", hint: "Copo d'água · refrescar",
+    visual: "glass",
+    rhythm: rhythm("refresh", "Respiração refrescante · 4–6",
+      inhale(4, "Inspire… sinta o frescor…"), exhale(6, "Solte devagar… gole a gole…")),
+    colors: [196, 170, 230, 140],
+    icon: "M8 3 H18 L16.5 18 H9.5 Z M8.6 8 H17.4",
     note: "Água ajuda a manter o foco e a disposição. Que tal encher o copo agora, antes da próxima tarefa?",
   },
 
@@ -195,6 +206,14 @@ export const STATES: StateConfig[] = [
       inhale(4, "Inspire… perceba o ar…"), hold(2, 1, "Pausa…"), exhale(6, "Solte… apenas observe.")),
     colors: [42, 280, 190, 330],
     icon: "M13 4 a2 2 0 1 0 0.01 0 M7 17 C7 12, 19 12, 19 17 M4 18 H22 M9 13 L6 15 M17 13 L20 15",
+  },
+  {
+    id: "confidence", group: "mind", label: "Confiança", hint: "Farol · firmeza",
+    visual: "lighthouse",
+    rhythm: rhythm("steady", "Respiração de firmeza · 4–2–6",
+      inhale(4, "Inspire… endireite a postura…"), hold(2, 1, "Sinta sua força…"), exhale(6, "Solte… você é capaz.")),
+    colors: [45, 200, 265, 15],
+    icon: "M11 6 H15 L16.5 18 H9.5 Z M10.5 3 H15.5 V6 H10.5 Z M15.5 4.5 L23 2 M15.5 4.5 L23 7 M6 18 H20",
   },
 ];
 

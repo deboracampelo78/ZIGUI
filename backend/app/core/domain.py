@@ -138,7 +138,7 @@ class ZiguiState(StrEnum):
     HUNGRY = "hungry"  # Tomar água
     BREATHE = "breathe"  # Respirar
     EYES = "eyes"  # Descansar a vista
-    SLEEP = "sleep"  # Sono
+    SLEEP = "sleep"  # Boa noite
     CHEER = "cheer"  # Ânimo
     COURAGE = "courage"  # Coragem
     LONGING = "longing"  # Saudades
@@ -149,6 +149,8 @@ class ZiguiState(StrEnum):
     DECIDE = "decide"  # Decisão
     MEDITATE = "meditate"  # Meditação
     MORNING = "morning"  # Bom dia
+    RAIN = "rain"  # Chuva que acalma
+    CONFIDENCE = "confidence"  # Confiança
 
 
 class ZiguiMode(StrEnum):

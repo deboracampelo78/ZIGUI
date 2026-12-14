@@ -3,11 +3,11 @@
  * O desenho de cada um fica em pulse/draw/, separado por grupo.
  */
 import { anchor, bubble, constellation, ember, thread, tide } from "./draw/calm";
-import { drops, fog, horizon, night, recharge, sunrise } from "./draw/body";
+import { rain, glass, fog, horizon, night, recharge, sunrise } from "./draw/body";
 import type { Draw } from "./draw/core";
 import type { PostFx } from "./draw/post";
 import { bloom, embrace, fireflies, fireworks, lanterns, mountain } from "./draw/feelings";
-import { clarity, kaleidoscope, lens, mandala, neon } from "./draw/mind";
+import { clarity, kaleidoscope, lens, lighthouse, mandala, neon } from "./draw/mind";
 
 export type { Frame } from "./draw/core";
 
@@ -29,7 +29,8 @@ const list: Visual[] = [
   { id: "sunrise", name: "Nascer do sol", draw: sunrise },
   { id: "recharge", name: "Recarga", draw: recharge },
   { id: "fog", name: "Buraco negro", draw: fog, fx: { bokeh: 0, bloom: 0.6 } },
-  { id: "drops", name: "Gotas", draw: drops },
+  { id: "rain", name: "Chuva", draw: rain },
+  { id: "glass", name: "Copo d'água", draw: glass },
   { id: "horizon", name: "Horizonte", draw: horizon, fx: { bokeh: 0.3 } },
   { id: "night", name: "Noite", draw: night, fx: { bokeh: 0.3 } },
   { id: "bloom", name: "Flor", draw: bloom },
@@ -42,6 +43,7 @@ const list: Visual[] = [
   { id: "lens", name: "Foco", draw: lens },
   { id: "kaleidoscope", name: "Caleidoscópio", draw: kaleidoscope },
   { id: "clarity", name: "Clareza", draw: clarity },
+  { id: "lighthouse", name: "Farol", draw: lighthouse, fx: { bokeh: 0.25 } },
   { id: "mandala", name: "Mandala sagrada", draw: mandala },
 ];
 
