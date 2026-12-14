@@ -90,7 +90,7 @@ export class Kit {
   /** Quando (tempo de áudio) termina cada som curto em andamento. */
   private voiceEnds: number[] = [];
   /** Máximo de sons curtos tocando ao mesmo tempo (leve no celular). */
-  static MAX_VOICES = 14;
+  static MAX_VOICES = 24;
 
   constructor(readonly ctx: BaseAudioContext, readonly out: AudioNode, readonly start: number) {}
 

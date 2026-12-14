@@ -1,6 +1,11 @@
 /**
  * Paisagens sonoras de cada ZIGUI (pelo id da situação). Todas sintetizadas com o `Kit`
- * (engine.ts): calmas, sem agudos ásperos, e seguindo a respiração (b: 0 vazio → 1 cheio).
+ * (engine.ts) e seguindo a respiração (b: 0 vazio → 1 cheio).
+ *
+ * Gosto da usuária: NADA de chiado (sem camadas contínuas de ruído: vento, mar, fogo, chuva…).
+ * Tudo é feito de sons tonais de meditação: tigelas tibetanas (batidas e "esfregadas"),
+ * tigelas de cristal, sinos de vento (koshi), celesta/caixinha de música, pads macios e
+ * gotas d'água tonais. Única exceção: "Respirar", que imita uma respiração de verdade.
  */
 import { hz, type Kit, type Scape, type ScapeBuilder } from "./engine";
 
@@ -19,71 +24,92 @@ function seeded(seed: number): () => number {
   };
 }
 
-/* ---------- Pedaços reaproveitados ---------- */
+/* ---------- Instrumentos (todos tonais) ---------- */
 
-/** Mar: ruído rosa num passa-baixa que abre e cresce com `swell` (0..1). */
-function sea(k: Kit, level = 0.5, lo = 280, hi = 1500) {
-  const vol = k.gain(level * 0.4);
-  const lp = k.filter("lowpass", lo, 0.4, vol);
-  k.noise("pink", lp);
-  const under = k.filter("lowpass", 160, 0.5, k.gain(level * 0.5));
-  k.noise("brown", under);
-  return (swell: number, when: number, tc = 0.35) => {
-    k.set(lp.frequency, lo + (hi - lo) * swell * swell, when, tc);
-    k.set(vol.gain, level * (0.25 + 0.75 * swell), when, tc);
-  };
+/** Tigela tibetana batida: parciais inarmônicas e longas + cópia levemente desafinada (batimento lento). */
+function singingBowl(k: Kit, f: number, when: number, gain = 0.08, decay = 8, dest: AudioNode = k.out) {
+  k.bell(f, when, { dest, gain, decay, partials: [1, 2.71, 5.15], attack: 0.012 });
+  k.bell(f * 1.006, when, { dest, gain: gain * 0.55, decay: decay * 0.85, partials: [1, 2.71], attack: 0.012 });
 }
 
-/** Água batendo de leve (margem do lago). */
-function lapping(k: Kit, min: number, max: number, gain = 0.12, dest: AudioNode = k.out) {
-  k.every(min, max, (when) => {
-    k.burst(when, { dest, kind: "pink", type: "lowpass", freq: rand(500, 800), glideTo: rand(180, 260), q: 1.2, gain: gain * rand(0.6, 1), attack: rand(0.08, 0.18), decay: rand(0.5, 0.9) });
-    if (chance(0.5)) k.burst(when + rand(0.15, 0.3), { dest, kind: "pink", type: "bandpass", freq: rand(700, 1100), glideTo: 400, q: 2, gain: gain * 0.35, attack: 0.04, decay: 0.3 });
+/** Tigela de cristal batida: som mais puro (quase só a fundamental) com um brilho que ondula. */
+function crystalBowl(k: Kit, f: number, when: number, gain = 0.06, decay = 7, dest: AudioNode = k.out) {
+  k.bell(f, when, { dest, gain, decay, partials: [1, 3], attack: 0.04 });
+  k.tone(f * 1.004, when, { dest, gain: gain * 0.5, attack: 0.04, decay: decay * 0.9 });
+}
+
+/**
+ * Tigela "esfregada" (baqueta girando na borda): som contínuo com o "uá-uá" lento da volta da
+ * baqueta e um batimento suave. Devolve um controle de volume (para crescer na inspiração).
+ */
+function rubbedBowl(k: Kit, f: number, dest: AudioNode = k.out, { partials = [1, 2.71], beat = 0.8, wah = 0.7 } = {}) {
+  const vol = k.gain(0, dest);
+  const rot = k.gain(1, vol);
+  k.lfo(wah, 0.14, rot.gain);
+  partials.forEach((r, i) => {
+    if (f * r > 4000) return;
+    const g = k.gain(1 / (1 + i * 2.5), rot);
+    k.osc("sine", f * r, g);
+    if (i === 0) k.osc("sine", f * r + beat, k.gain(0.45, g));
   });
+  return (level: number, when: number, tc = 0.4) => k.set(vol.gain, level, when, tc);
 }
 
-/** Grilos: trincas de pulsos curtos, espalhados no estéreo. `density` 0..1 a cada chamada. */
-function crickets(k: Kit, gain = 0.012, density: () => number = () => 1) {
+/** Sinos de vento (koshi): 2–4 toques suaves e espaçados, cada um numa posição do estéreo. */
+function koshi(k: Kit, when: number, notes: readonly number[], dests: readonly AudioNode[], gain = 0.03) {
+  const n = 2 + Math.floor(rand(0, 3));
+  let at = when;
+  for (let i = 0; i < n; i++) {
+    k.bell(pick(notes), at, { dest: pick(dests), gain: gain * rand(0.55, 1), decay: rand(2.5, 4), partials: [1, 2.76] });
+    at += rand(0.15, 0.45);
+  }
+}
+
+/** Celesta / caixinha de música: nota com um brilho de oitava dupla que some rápido. */
+function celesta(k: Kit, f: number, when: number, gain = 0.05, dest: AudioNode = k.out, decay = 2.2) {
+  k.bell(f, when, { dest, gain, decay, partials: [1, 4] });
+}
+
+/**
+ * Gota d'água tonal ("plip"): seno com subida rápida de tom em 20–40 ms. `deep` = "plop" mais
+ * grave. Sem nenhum ruído. `rnd` permite variação com semente.
+ */
+function waterDrop(k: Kit, when: number, { deep = false, gain = 1, dest = k.out as AudioNode, rnd = Math.random } = {}) {
+  const r = (a: number, b: number) => a + rnd() * (b - a);
+  const f0 = deep ? r(260, 420) : r(550, 900);
+  const f1 = f0 * (deep ? r(1.8, 2.3) : r(1.9, 2.6));
+  const g = (deep ? r(0.22, 0.3) : r(0.08, 0.22)) * gain;
+  k.tone(f0, when, { dest, gain: g, attack: 0.002, decay: deep ? r(0.12, 0.18) : r(0.05, 0.09), glideTo: f1, glideTime: r(0.02, 0.04) });
+}
+
+/** Bolhinha (copo d'água). */
+function bubble(k: Kit, when: number, gain = 0.035, dest: AudioNode = k.out) {
+  const f = rand(380, 950);
+  k.tone(f, when, { dest, gain, attack: 0.004, decay: rand(0.05, 0.09), glideTo: f * rand(1.6, 2.2) });
+}
+
+/** Grilos tonais (senos curtinhos), bem baixinhos. `density` 0..1 a cada chamada. */
+function crickets(k: Kit, gain = 0.006, density: () => number = () => 1) {
   const sides = [k.pan(-0.6), k.pan(0.5), k.pan(0.1)];
-  k.every(0.35, 0.9, (when) => {
+  k.every(0.5, 1.2, (when) => {
     if (!chance(density())) return;
     const dest = pick(sides);
-    const f = rand(3300, 3900);
-    const n = 2 + Math.floor(rand(0, 3));
-    for (let i = 0; i < n; i++) k.tone(f, when + i * 0.055, { dest, gain, attack: 0.006, decay: 0.04 });
+    const f = rand(2500, 2900);
+    const n = 2 + Math.floor(rand(0, 2));
+    for (let i = 0; i < n; i++) k.tone(f, when + i * 0.06, { dest, gain, attack: 0.008, decay: 0.045 });
   });
 }
 
-/** Vento: duas faixas de ruído com rajadas lentas. Devolve controle de intensidade. */
-function wind(k: Kit, level = 0.4, center = 500) {
-  const vol = k.gain(level);
-  const a = k.filter("bandpass", center, 0.9, k.gain(0.8, vol));
-  const b = k.filter("bandpass", center * 2.1, 1.4, k.gain(0.35, vol));
-  k.noise("pink", a);
-  k.noise("pink", b);
-  k.lfo(0.06, center * 0.45, a.frequency);
-  k.lfo(0.11, center * 0.7, b.frequency);
-  k.lfo(0.045, level * 0.35, vol.gain);
-  return (x: number, when: number) => k.set(vol.gain, level * (0.45 + 0.55 * x), when, 0.4);
-}
-
-/** Batida de coração bem suave ("tum-tum"). */
+/** Batida de coração bem suave ("tum-tum"), só com tons graves. */
 function heartbeat(k: Kit, interval: number, gain = 0.3) {
   const thump = (when: number, g: number) => {
     k.tone(62, when, { gain: g, attack: 0.012, decay: 0.22 });
     k.tone(124, when, { gain: g * 0.22, attack: 0.01, decay: 0.12 });
-    k.burst(when, { kind: "brown", type: "lowpass", freq: 180, gain: g * 0.5, attack: 0.01, decay: 0.12 });
   };
   k.every(interval, interval * 1.03, (when) => {
     thump(when, gain);
     thump(when + interval * 0.3, gain * 0.6);
   }, 0.4);
-}
-
-/** Bolhinhas (copo d'água / fundo do mar). */
-function bubble(k: Kit, when: number, gain = 0.035, dest: AudioNode = k.out) {
-  const f = rand(380, 950);
-  k.tone(f, when, { dest, gain, attack: 0.004, decay: rand(0.05, 0.09), glideTo: f * rand(1.6, 2.2) });
 }
 
 /* ---------- As paisagens ---------- */
@@ -107,47 +133,55 @@ export const SCAPES: Record<string, ScapeBuilder> = {
     };
   },
 
-  /** Ansiedade: ondas que crescem na inspiração e recuam na expiração. */
+  /** Ansiedade (maré): tigela de cristal esfregada que cresce na inspiração + gotas esparsas. */
   anxious: (k) => {
-    const swell = sea(k, 0.75);
+    const bowl = rubbedBowl(k, hz(C + 9), k.out, { partials: [1, 2.0], beat: 0.6, wah: 0.5 });
+    const high = rubbedBowl(k, hz(C + 16), k.out, { partials: [1], beat: 0.9, wah: 0.35 });
+    k.pad(chord(-3, 4), k.out, { type: "sine", level: 0.025, cutoff: 300 });
+    const spots = [k.pan(-0.5), k.pan(0.1), k.pan(0.6)];
+    let b = 0;
+    k.every(1.2, 2.6, (when) => { if (chance(0.7 - 0.4 * b)) waterDrop(k, when, { dest: pick(spots), gain: 0.6, deep: chance(0.2) }); });
     return {
       breathDepth: 0.1,
-      update: (b, _t, _p, when) => swell(b, when),
-      phase(_i, to, when) {
-        if (to < 0.5) k.burst(when, { kind: "pink", type: "lowpass", freq: 1400, glideTo: 250, q: 0.6, gain: 0.12, attack: 0.4, decay: 3 });
+      update(bb, _t, _p, when) {
+        b = bb;
+        bowl(0.05 + 0.13 * bb, when, 0.5);
+        high(0.015 + 0.03 * bb * bb, when, 0.6);
       },
     };
   },
 
-  /** Pânico: pad bem leve e "arejado" + água batendo devagar num lago calmo. */
+  /** Pânico (pena num lago calmo): tigela de cristal esfregada, bem leve, + gotas lentas. */
   panic: (k) => {
-    const pad = k.pad(chord(12, 19, 26), k.out, { type: "sine", level: 0.05, cutoff: 1100, detune: 5 });
-    k.lfo(0.05, 0.015, pad.vol.gain);
-    const air = k.filter("bandpass", 900, 0.7, k.gain(0.05));
-    k.noise("pink", air);
-    lapping(k, 1.8, 3.4, 0.1);
+    const bowl = rubbedBowl(k, hz(C + 14), k.out, { partials: [1, 2.0], beat: 0.5, wah: 0.4 });
+    k.pad(chord(2, 9), k.out, { type: "sine", level: 0.03, cutoff: 500 });
+    const spots = [k.pan(-0.4), k.pan(0.4)];
+    k.every(2.2, 4, (when) => waterDrop(k, when, { dest: pick(spots), gain: 0.55, deep: chance(0.35) }));
     return {
-      breathDepth: 0.2,
-      update: (b, _t, _p, when) => k.set(air.frequency, 600 + 700 * b, when, 0.3),
+      breathDepth: 0.15,
+      update: (b, _t, _p, when) => bowl(0.04 + 0.08 * b, when, 0.5),
+      phase(index, _to, when) { if (index === 2) crystalBowl(k, hz(C + 26), when, 0.03, 6); }, // na expiração longa
     };
   },
 
-  /** Irritação: fogueira baixa e quente, os estalos diminuem enquanto "esfria". */
+  /**
+   * Irritação (fogueira que esfria): tigelas tibetanas graves e quentes; a cada expiração
+   * uma batida grave. Estalinhos tonais bem raros e baixinhos que somem ao longo do Pulso.
+   */
   angry: (k) => {
-    const roar = k.filter("lowpass", 260, 0.6, k.gain(0.5));
-    k.noise("brown", roar);
+    const warm = rubbedBowl(k, hz(C - 7), k.out, { partials: [1, 2.71], beat: 0.7, wah: 0.6 });
+    k.pad(chord(-12, -5, 0), k.out, { level: 0.05, cutoff: 280 });
     let heat = 1;
-    k.every(0.04, 0.3, (when) => {
-      if (!chance(0.25 + 0.6 * heat)) return;
-      const big = chance(0.12);
-      k.burst(when, { freq: rand(1500, 3800), q: rand(0.8, 2), gain: big ? 0.16 : rand(0.03, 0.08), decay: big ? 0.035 : rand(0.008, 0.025) });
+    k.every(0.4, 1.4, (when) => {
+      if (!chance(0.35 * heat)) return;
+      k.tone(rand(1300, 2000), when, { gain: rand(0.012, 0.025), attack: 0.001, decay: 0.01 });
     });
-    k.every(1.5, 4, (when) => k.burst(when, { kind: "pink", type: "lowpass", freq: 700, glideTo: 300, gain: 0.08, attack: 0.05, decay: 0.5 }));
     return {
       update(b, _t, p, when) {
-        heat = (0.4 + 0.6 * b) * (1 - p * 0.5);
-        k.set(roar.frequency, 220 + 140 * b, when, 0.3);
+        heat = (0.4 + 0.6 * b) * (1 - p * 0.8);
+        warm(0.05 + 0.06 * b, when, 0.5);
       },
+      phase(_i, to, when) { if (to < 0.5) singingBowl(k, hz(C - 5), when, 0.09, 9); },
     };
   },
 
@@ -171,35 +205,36 @@ export const SCAPES: Record<string, ScapeBuilder> = {
   },
 
   /**
-   * Respirar: respiração humana de verdade, bem perto (ASMR, baixinho).
+   * Respirar: respiração humana de verdade, bem perto e baixinha — mais escura e macia
+   * (sem chiado agudo), com uma tigela tibetana suave por baixo.
    * O volume segue o FLUXO de ar (a velocidade com que a respiração enche/esvazia), então
    * começa e termina suave em cada fase, some na pausa e fica exatamente no ritmo.
-   * Inspirar = ar fino pelo nariz (800–2500 Hz) que sobe e clareia; soltar = "haaa" mais
-   * grave e quente pela boca (300–1200 Hz), mais longo, com um leve tremor de sopro.
+   * Inspirar = ar pelo nariz (~500–1400 Hz) que sobe de leve; soltar = "haaa" grave e quente
+   * pela boca (~300–900 Hz), mais longo, com um leve tremor de sopro.
    */
   breathe: (k) => {
-    // Inspirar (nariz): ruído rosa → passa-alta → ressonância tipo formante + brilho leve.
+    // Inspirar (nariz): ruído rosa limitado a ~1,6 kHz → ressonância suave.
     const inVol = k.gain(0);
-    const inAir = k.filter("peaking", 2200, 1.5, inVol);
-    inAir.gain.value = 4;
-    const inBand = k.filter("bandpass", 1300, 1.1, inAir);
-    k.noise("pink", k.filter("highpass", 750, 0.6, inBand));
-    // Soltar (boca): ruído rosa → passa-baixa → "haaa" (formantes ~650 e ~1100 Hz) + tremor.
+    const inBand = k.filter("bandpass", 800, 1.2, inVol);
+    k.noise("pink", k.filter("lowpass", 1600, 0.5, k.filter("highpass", 400, 0.6, inBand)));
+    // Soltar (boca): "haaa" grave (formantes ~500 e ~850 Hz) + tremor.
     const outVol = k.gain(0);
     const flutter = k.gain(1, outVol);
-    k.lfo(7.5, 0.12, flutter.gain);
-    const outF2 = k.filter("peaking", 1100, 2, flutter);
-    outF2.gain.value = 5;
-    const outBand = k.filter("bandpass", 650, 0.9, outF2);
-    k.noise("pink", k.filter("lowpass", 1400, 0.5, outBand));
-    // Cama morna, quase inaudível.
-    k.pad(chord(-12, -5, 0), k.out, { type: "sine", level: 0.012, cutoff: 350 });
+    k.lfo(7, 0.1, flutter.gain);
+    const outF2 = k.filter("peaking", 850, 2, flutter);
+    outF2.gain.value = 3;
+    const outBand = k.filter("bandpass", 500, 0.9, outF2);
+    k.noise("pink", k.filter("lowpass", 1000, 0.5, outBand));
+    // Tigela tibetana por baixo: esfregada bem baixinho + uma batida suave a cada respiração.
+    const bowl = rubbedBowl(k, hz(C + 7), k.out, { partials: [1, 2.71], beat: 0.6, wah: 0.4 });
+    singingBowl(k, hz(C + 7), k.start + 0.2, 0.04, 8);
 
     let prevB = -1, prevT = 0;
     let maxIn = 0.2, maxOut = 0.15; // fluxo máximo visto (ajusta sozinho a qualquer ritmo)
     return {
       breathDepth: 0,
       update(bb, t, _p, when) {
+        bowl(0.012 + 0.012 * bb, when, 0.6);
         const dt = t - prevT;
         const ok = prevB >= 0 && dt > 0.02 && dt < 0.5;
         const flow = ok ? (bb - prevB) / dt : 0;
@@ -210,38 +245,28 @@ export const SCAPES: Record<string, ScapeBuilder> = {
         const fin = flow > 0 ? Math.min(1, flow / maxIn) : 0;
         const fout = flow < 0 ? Math.min(1, -flow / maxOut) : 0;
         // Inspirar cresce devagar ao longo da fase; soltar começa cheio e vai morrendo.
-        k.set(inVol.gain, 0.5 * fin ** 0.8 * (0.45 + 0.55 * bb), when, 0.12);
-        k.set(outVol.gain, 0.4 * fout ** 0.9 * (0.35 + 0.65 * bb), when, 0.16);
-        k.set(inBand.frequency, 1100 + 800 * bb, when, 0.2);
-        k.set(outBand.frequency, 480 + 300 * bb, when, 0.25);
+        k.set(inVol.gain, 0.4 * fin ** 0.8 * (0.45 + 0.55 * bb), when, 0.14);
+        k.set(outVol.gain, 0.36 * fout ** 0.9 * (0.35 + 0.65 * bb), when, 0.18);
+        k.set(inBand.frequency, 650 + 450 * bb, when, 0.2);
+        k.set(outBand.frequency, 380 + 220 * bb, when, 0.25);
       },
+      phase(index, _to, when) { if (index === 0) singingBowl(k, hz(C + 7), when, 0.035, 8); },
     };
   },
 
   /**
-   * Chuva que acalma: SÓ gotas caindo na água (sem chiado de chuva, sem pad). Cada gota é uma
-   * bolhinha ressonante ("plip": seno com subida rápida de tom em 20–40 ms) + um toque de ruído
-   * bem curtinho; tom, volume e lado variam (gerador com semente). De vez em quando um "plop"
-   * mais grave. Mais gotas na inspiração, menos na expiração; calmo, nunca tempestade.
+   * Chuva que acalma: SÓ gotas caindo na água (sem chiado, sem pad, sem fundo). Cada gota é
+   * uma bolhinha ressonante ("plip": seno com subida rápida de tom em 20–40 ms); tom, volume e
+   * lado variam (gerador com semente). De vez em quando um "plop" mais grave. Mais gotas na
+   * inspiração, menos na expiração; calmo, nunca tempestade.
    */
   rain: (k) => {
     const rnd = seeded(20251213);
-    const r = (a: number, b: number) => a + rnd() * (b - a);
-    // Água quase inaudível (só um fundo grave, sem chiado).
-    k.noise("brown", k.filter("lowpass", 220, 0.5, k.gain(0.012)));
     const spots = [-0.75, -0.4, -0.1, 0.2, 0.5, 0.8].map((x) => k.pan(x));
     let b = 0;
-    const drop = (when: number, deep: boolean) => {
-      const dest = spots[Math.floor(rnd() * spots.length)];
-      const f0 = deep ? r(260, 420) : r(550, 900);
-      const f1 = f0 * (deep ? r(1.8, 2.3) : r(1.9, 2.6));
-      const g = deep ? r(0.22, 0.3) : r(0.08, 0.22);
-      k.tone(f0, when, { dest, gain: g, attack: 0.002, decay: deep ? r(0.12, 0.18) : r(0.05, 0.09), glideTo: f1, glideTime: r(0.02, 0.04) });
-      k.burst(when, { dest, type: "highpass", freq: deep ? 1200 : 2200, q: 0.7, gain: g * 0.25, attack: 0.001, decay: 0.004 });
-    };
     k.every(0.09, 0.22, (when) => {
-      if (rnd() > 0.3 + 0.6 * b) return; // ~2–6 gotas/s seguindo a respiração
-      drop(when + r(0, 0.05), rnd() < 0.07);
+      if (rnd() > 0.42 + 0.5 * b) return; // ~3–6 gotas/s seguindo a respiração
+      waterDrop(k, when + rnd() * 0.05, { deep: rnd() < 0.07, dest: spots[Math.floor(rnd() * spots.length)], rnd });
     });
     return {
       breathDepth: 0.1,
@@ -289,18 +314,28 @@ export const SCAPES: Record<string, ScapeBuilder> = {
     };
   },
 
-  /** Descansar a vista: vento suave sobre um campo aberto. */
+  /** Descansar a vista (horizonte): sinos de vento koshi espaçados + pad aberto e macio. */
   eyes: (k) => {
-    const gust = wind(k, 0.32, 450);
-    k.pad(chord(-5, 2), k.out, { type: "sine", level: 0.035, cutoff: 400 });
-    return { update: (b, _t, _p, when) => gust(b, when) };
+    const pad = k.pad(chord(-5, 2, 9), k.out, { type: "sine", level: 0.05, cutoff: 450 });
+    const notes = [72, 74, 77, 79, 81].map(hz); // afinação "ar" clara
+    const dests = [k.pan(-0.7), k.pan(-0.2), k.pan(0.3), k.pan(0.7)];
+    let b = 0;
+    k.every(2.2, 4.5, (when) => { if (chance(0.5 + 0.4 * b)) koshi(k, when, notes, dests, 0.032); }, 0.8);
+    return {
+      update(bb, _t, _p, when) {
+        b = bb;
+        k.set(pad.filter.frequency, 380 + 300 * bb, when, 0.4);
+      },
+    };
   },
 
-  /** Boa noite: grilos (cada vez menos) e um zumbido grave e quente. */
+  /** Boa noite: celesta bem suave (cada vez mais rara) sobre um drone grave e morno. */
   sleep: (k) => {
     const pad = k.pad(chord(-12, -5, 0), k.out, { level: 0.1, cutoff: 320 });
+    const notes = [67, 69, 72, 74, 76, 79].map(hz);
+    const dests = [k.pan(-0.5), k.pan(0), k.pan(0.5)];
     let p = 0;
-    crickets(k, 0.01, () => 0.85 - p * 0.5);
+    k.every(1.4, 3, (when) => { if (chance(0.85 - 0.5 * p)) celesta(k, pick(notes), when, 0.035, pick(dests), 2.6); }, 1);
     return {
       update(b, _t, prog, when) {
         p = prog;
@@ -309,25 +344,35 @@ export const SCAPES: Record<string, ScapeBuilder> = {
     };
   },
 
-  /** Dor de cabeça: zumbido grave, mínimo, sem agudos. */
+  /**
+   * Dor de cabeça (campo de lavanda ao entardecer): tigela de cristal grave esfregada bem
+   * baixinho + gotas graves raras + base morna quase inaudível. Nada agudo; fica ainda mais
+   * mansa ao longo do Pulso.
+   */
   headache: (k) => {
-    const pad = k.pad(chord(-5, 2, 7), k.out, { type: "sine", level: 0.13, cutoff: 380, detune: 3 });
-    k.lfo(0.05, 0.03, pad.vol.gain);
-    k.noise("brown", k.filter("lowpass", 180, 0.5, k.gain(0.12)));
+    const bowl = rubbedBowl(k, hz(C), k.out, { partials: [1, 2.0], beat: 0.4, wah: 0.3 });
+    k.pad(chord(-17, -10), k.out, { type: "sine", level: 0.03, cutoff: 250, detune: 2 });
+    k.every(3.5, 7, (when) => waterDrop(k, when, { deep: true, gain: 0.35 }), 2.5);
     return {
-      breathDepth: 0.15,
-      update: (b, _t, p, when) => k.set(pad.filter.frequency, 300 + 120 * b - 80 * p, when, 0.4),
+      breathDepth: 0.1,
+      update: (b, _t, p, when) => bowl((0.06 + 0.05 * b) * (1 - 0.3 * p), when, 0.6),
     };
   },
 
-  /** Tomar água: água mexendo no copo e bolhinhas (mais na inspiração). */
+  /** Tomar água: gotas e bolhinhas no copo (mais na inspiração) + um "tim" de vidro a cada respiração. */
   hungry: (k) => {
-    const slosh = k.filter("lowpass", 500, 1.5, k.gain(0.28));
-    k.noise("brown", slosh);
-    k.lfo(0.3, 220, slosh.frequency);
+    k.pad(chord(4, 11), k.out, { type: "sine", level: 0.025, cutoff: 500 });
+    const spots = [k.pan(-0.3), k.pan(0.3)];
     let b = 0;
-    k.every(0.12, 0.5, (when) => { if (chance(0.25 + 0.6 * b)) bubble(k, when, 0.035); });
-    return { update: (bb) => { b = bb; } };
+    k.every(0.15, 0.5, (when) => {
+      if (!chance(0.25 + 0.6 * b)) return;
+      if (chance(0.6)) bubble(k, when, 0.04, pick(spots));
+      else waterDrop(k, when, { dest: pick(spots), gain: 0.7, deep: chance(0.25) });
+    });
+    return {
+      update: (bb) => { b = bb; },
+      phase(index, _to, when) { if (index === 0) crystalBowl(k, hz(84), when, 0.02, 2.5); },
+    };
   },
 
   /** Te alegrar: notinhas de caixinha de música, esperançosas. */
@@ -342,33 +387,39 @@ export const SCAPES: Record<string, ScapeBuilder> = {
     return {};
   },
 
-  /** Te animar: pad quente e animado + fogos bem distantes e suaves. */
+  /** Te animar: pad quente e animado + "fogos" tonais bem distantes (um "pum" grave e brilhinhos). */
   cheer: (k) => {
     const pad = k.pad(chord(2, 6, 9, 14), k.out, { level: 0.08, cutoff: 750 });
     k.lfo(1.66, 0.02, pad.vol.gain);
-    k.every(1.6, 3.6, (when) => {
-      k.burst(when, { kind: "pink", type: "lowpass", freq: 500, glideTo: 120, gain: 0.14, attack: 0.005, decay: 0.35 });
-      for (let i = 0; i < 6; i++) k.burst(when + 0.15 + rand(0, 0.7), { freq: rand(2500, 4000), q: 1, gain: 0.012, decay: 0.02 });
+    const notes = [78, 81, 83, 86, 90].map(hz);
+    const dests = [k.pan(-0.6), k.pan(0), k.pan(0.6)];
+    k.every(1.8, 3.8, (when) => {
+      k.tone(rand(180, 240), when, { gain: 0.12, attack: 0.004, decay: 0.3, glideTo: 90, glideTime: 0.25 });
+      const n = 3 + Math.floor(rand(0, 3));
+      for (let i = 0; i < n; i++) celesta(k, pick(notes), when + 0.2 + i * rand(0.08, 0.16), 0.02, pick(dests), 1.2);
     }, 1.2);
     return { update: (b, _t, _p, when) => k.set(pad.filter.frequency, 600 + 800 * b, when) };
   },
 
-  /** Coragem: vento + pad grave e quente que sobe ao longo do Pulso. */
+  /** Coragem (montanha): pad grave e quente que sobe ao longo do Pulso, tigela grave a cada respiração e koshi raros. */
   courage: (k) => {
-    const gust = wind(k, 0.22, 350);
     const pad = k.pad(chord(-12, -5, 0, 4), k.out, { type: "sawtooth", level: 0.05, cutoff: 260, detune: 9 });
+    const notes = [60, 62, 65, 67, 69].map(hz); // koshi mais grave ("terra")
+    const dests = [k.pan(-0.6), k.pan(0.6)];
+    k.every(4, 7, (when) => koshi(k, when, notes, dests, 0.025), 2);
     return {
       update(b, _t, p, when) {
-        gust(1 - b * 0.5, when);
         k.set(pad.filter.frequency, 220 + 450 * b + 600 * p, when, 0.3);
       },
+      phase(index, _to, when) { if (index === 0) singingBowl(k, hz(C - 12), when, 0.08, 8); },
     };
   },
 
-  /** Saudades: pad terno (menor) + água leve e um sininho de vez em quando. */
+  /** Saudades (lanternas): pad terno (menor) + gotas suaves e um sininho de vez em quando. */
   longing: (k) => {
     const pad = k.pad(chord(-3, 0, 4, 7), k.out, { level: 0.08, cutoff: 650 });
-    lapping(k, 2.2, 4.5, 0.07);
+    const spots = [k.pan(-0.4), k.pan(0.4)];
+    k.every(2, 4, (when) => waterDrop(k, when, { dest: pick(spots), gain: 0.45, deep: chance(0.4) }));
     k.every(4, 8, (when) => k.bell(pick([69, 72, 76].map(hz)), when, { gain: 0.03, decay: 4, partials: [1, 2.76] }));
     return { update: (b, _t, _p, when) => k.set(pad.filter.frequency, 500 + 450 * b, when) };
   },
@@ -395,7 +446,7 @@ export const SCAPES: Record<string, ScapeBuilder> = {
       step++;
     }, 0.5);
     const sparkle = (when: number) => {
-      k.burst(when, { kind: "pink", freq: 900, q: 1.2, gain: 0.05, attack: 0.003, decay: 0.06, glideTo: 1500 });
+      waterDrop(k, when, { gain: 0.35, dest: r }); // "pop" do balão soltando
       [84, 88, 91].forEach((m, n) => k.bell(hz(m), when + 0.08 + n * 0.09, { dest: n % 2 ? l : r, gain: 0.03, decay: 1.4, partials: [1, 3] }));
     };
     sparkle(k.start + 0.4);
@@ -439,10 +490,10 @@ export const SCAPES: Record<string, ScapeBuilder> = {
     };
   },
 
-  /** Gratidão: campo à noite com grilos e brilhinhos. */
+  /** Gratidão: campo à noite com grilos tonais bem baixinhos e brilhinhos de celesta. */
   gratitude: (k) => {
     k.pad(chord(-7, 0, 4), k.out, { type: "sine", level: 0.04, cutoff: 450 });
-    crickets(k, 0.009);
+    crickets(k, 0.005);
     const twinkle = [76, 79, 81, 83, 86, 88].map(hz);
     const spots = [k.pan(-0.6), k.pan(0), k.pan(0.6)];
     let b = 0;
@@ -463,7 +514,7 @@ export const SCAPES: Record<string, ScapeBuilder> = {
     return {
       update: (b, _t, _p, when) => k.set(hum.frequency, 300 + 400 * b, when),
       phase(_i, to, when) {
-        k.burst(when, { type: "highpass", freq: 2500, gain: 0.05, decay: 0.012 });
+        k.tone(2000, when, { gain: 0.012, attack: 0.001, decay: 0.02 }); // "tic" tonal
         k.tone(to > 0.5 ? 1320 : 990, when, { gain: 0.035, attack: 0.002, decay: 0.12 });
       },
     };
@@ -506,18 +557,20 @@ export const SCAPES: Record<string, ScapeBuilder> = {
     return { update: (bb) => { b = bb; } };
   },
 
-  /** Decisão: som "debaixo d'água" que vai clareando ao longo do Pulso. */
+  /** Decisão (clareza): gotas d'água que vão rareando + tigela de cristal que "clareia" ao longo do Pulso. */
   decide: (k) => {
-    const murk = k.filter("lowpass", 300, 0.8, k.gain(0.35));
-    k.noise("brown", murk);
+    const clarity = k.filter("lowpass", 300, 0.7);
+    const bowl = rubbedBowl(k, hz(C + 12), clarity, { partials: [1, 2.0, 3.0], beat: 0.5, wah: 0.45 });
     const clear = k.pad(chord(0, 7, 12, 19), k.out, { type: "sine", level: 0, cutoff: 1200 });
+    const spots = [k.pan(-0.5), k.pan(0), k.pan(0.5)];
     let p = 0;
-    k.every(0.3, 1.2, (when) => { if (chance(0.7 - p * 0.6)) bubble(k, when, 0.025, murk); });
+    k.every(0.4, 1.2, (when) => { if (chance(0.75 - p * 0.6)) waterDrop(k, when, { dest: pick(spots), gain: 0.55, deep: chance(0.3) }); });
     return {
       update(b, _t, prog, when) {
         p = prog;
-        k.set(murk.frequency, 250 + 1400 * prog * prog + 150 * b, when, 0.4);
-        k.set(clear.vol.gain, 0.08 * prog, when, 0.5);
+        k.set(clarity.frequency, 300 + 2500 * prog * prog + 150 * b, when, 0.4);
+        bowl(0.08 + 0.05 * b, when, 0.5);
+        k.set(clear.vol.gain, 0.05 * prog, when, 0.5);
       },
     };
   },
@@ -538,23 +591,22 @@ export const SCAPES: Record<string, ScapeBuilder> = {
     };
   },
 
-  /** Confiança: mar nas pedras + uma buzina de nevoeiro grave, bem longe. */
+  /** Confiança (farol): tigela grave batida a cada respiração + pad grave e morno que cresce na expiração. */
   confidence: (k) => {
-    const swell = sea(k, 0.6, 250, 1200);
+    k.pad(chord(-12, -5), k.out, { type: "sine", level: 0.04, cutoff: 300 });
     const horn = k.gain(0);
     const lp = k.filter("lowpass", 260, 0.7, horn);
     k.osc("sawtooth", hz(C - 14), lp, -4);
     k.osc("sawtooth", hz(C - 14), lp, 5);
+    singingBowl(k, hz(C - 10), k.start + 0.3, 0.09, 9);
     return {
-      breathDepth: 0.1,
-      update: (b, _t, _p, when) => swell(0.3 + 0.7 * b, when),
-      phase(_i, to, when) {
+      breathDepth: 0.15,
+      phase(index, to, when) {
+        if (index === 0) singingBowl(k, hz(C - 10), when, 0.09, 9);
         if (to < 0.5) {
           horn.gain.cancelScheduledValues(when);
-          horn.gain.setTargetAtTime(0.09, when, 0.5);
-          horn.gain.setTargetAtTime(0, when + 2.2, 0.9);
-        } else {
-          k.burst(when + 1, { kind: "white", type: "lowpass", freq: 2200, glideTo: 400, gain: 0.07, attack: 0.15, decay: 1.6 });
+          horn.gain.setTargetAtTime(0.07, when, 0.6);
+          horn.gain.setTargetAtTime(0, when + 2.4, 1);
         }
       },
     };
@@ -563,13 +615,14 @@ export const SCAPES: Record<string, ScapeBuilder> = {
 
 /**
  * Ajuste de volume de cada paisagem, medido renderizando offline (todas ficam perto de
- * -27 dBFS RMS; "Dor de cabeça" e "Foco" um pouco mais baixas de propósito).
+ * -28 dBFS RMS; "Dor de cabeça" um pouco mais baixa de propósito; gotas d'água — chuva e
+ * copo — medidas pelo pico, já que são sons curtinhos).
  */
 const LEVELS: Record<string, number> = {
-  racing: 2, anxious: 0.8, panic: 2, angry: 0.85, overwhelmed: 1.9, breathe: 2.2, rain: 1.6, morning: 2,
-  tired: 1.6, eyes: 2.2, sleep: 1.4, headache: 0.6, hungry: 1.2, low: 2, cheer: 2, courage: 3,
+  racing: 2, anxious: 0.58, panic: 0.87, angry: 0.8, overwhelmed: 1.9, breathe: 2.65, rain: 1.6, morning: 2,
+  tired: 1.6, eyes: 2.2, sleep: 1.4, headache: 0.69, hungry: 2, low: 2, cheer: 2, courage: 2.7,
   longing: 2, selfcare: 2.3, love: 1.8, gratitude: 2.8, switch: 1.1, focus: 0.55, creative: 2.6,
-  decide: 1.1, meditate: 1.2, confidence: 0.85,
+  decide: 0.69, meditate: 1.03, confidence: 1.5,
 };
 
 /** Paisagem do estado (ou "Respirar" se não houver uma própria). */
