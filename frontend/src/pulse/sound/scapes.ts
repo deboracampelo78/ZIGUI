@@ -234,7 +234,7 @@ export const SCAPES: Record<string, ScapeBuilder> = {
     return {
       breathDepth: 0,
       update(bb, t, _p, when) {
-        bowl(0.012 + 0.012 * bb, when, 0.6);
+        bowl(0.02 + 0.015 * bb, when, 0.6);
         const dt = t - prevT;
         const ok = prevB >= 0 && dt > 0.02 && dt < 0.5;
         const flow = ok ? (bb - prevB) / dt : 0;
@@ -245,8 +245,8 @@ export const SCAPES: Record<string, ScapeBuilder> = {
         const fin = flow > 0 ? Math.min(1, flow / maxIn) : 0;
         const fout = flow < 0 ? Math.min(1, -flow / maxOut) : 0;
         // Inspirar cresce devagar ao longo da fase; soltar começa cheio e vai morrendo.
-        k.set(inVol.gain, 0.4 * fin ** 0.8 * (0.45 + 0.55 * bb), when, 0.14);
-        k.set(outVol.gain, 0.36 * fout ** 0.9 * (0.35 + 0.65 * bb), when, 0.18);
+        k.set(inVol.gain, 0.17 * fin ** 0.8 * (0.45 + 0.55 * bb), when, 0.14);
+        k.set(outVol.gain, 0.15 * fout ** 0.9 * (0.35 + 0.65 * bb), when, 0.18);
         k.set(inBand.frequency, 650 + 450 * bb, when, 0.2);
         k.set(outBand.frequency, 380 + 220 * bb, when, 0.25);
       },
@@ -619,7 +619,7 @@ export const SCAPES: Record<string, ScapeBuilder> = {
  * copo — medidas pelo pico, já que são sons curtinhos).
  */
 const LEVELS: Record<string, number> = {
-  racing: 2, anxious: 0.58, panic: 0.87, angry: 0.8, overwhelmed: 1.9, breathe: 2.65, rain: 1.6, morning: 2,
+  racing: 2, anxious: 0.58, panic: 0.87, angry: 0.8, overwhelmed: 1.9, breathe: 2.2, rain: 1.6, morning: 2,
   tired: 1.6, eyes: 2.2, sleep: 1.4, headache: 0.69, hungry: 2, low: 2, cheer: 2, courage: 2.7,
   longing: 2, selfcare: 2.3, love: 1.8, gratitude: 2.8, switch: 1.1, focus: 0.55, creative: 2.6,
   decide: 0.69, meditate: 1.03, confidence: 1.5,
