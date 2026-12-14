@@ -134,7 +134,7 @@ class ZiguiState(StrEnum):
     LOW = "low"  # Desânimo
     SWITCH = "switch"  # Mudança de tarefa
     STUCK = "stuck"  # Travado / Sem foco
-    HEADACHE = "headache"  # Dor de cabeça
+    HEADACHE = "headache"  # Aliviar dor de cabeça
     HUNGRY = "hungry"  # Tomar água
     BREATHE = "breathe"  # Respirar
     EYES = "eyes"  # Descansar a vista

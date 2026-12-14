@@ -100,7 +100,7 @@ export const STATES: StateConfig[] = [
     note: "Boa noite. Deixe o celular longe da cama e diminua as luzes do ambiente.",
   },
   {
-    id: "headache", group: "body", label: "Dor de cabeça", hint: "Buraco negro · levar a dor",
+    id: "headache", group: "body", label: "Aliviar dor de cabeça", hint: "Buraco negro · levar a dor",
     visual: "fog", rhythm: RHYTHMS.calm, colors: [222, 190, 260, 150],
     icon: "M8 9 C8 5, 18 5, 18 9 C18 12, 16 13, 16 16 H10 C10 13, 8 12, 8 9 M3 8 L5 9 M23 8 L21 9",
     note: "Beba um copo d’água e descanse os olhos da tela. Se a dor for muito forte, diferente do normal ou não passar, procure atendimento médico.",
