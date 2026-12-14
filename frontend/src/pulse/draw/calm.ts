@@ -959,39 +959,8 @@ export function constellation(f: Frame) {
 }
 
 // =====================================================================
-/** Carvão: corpo escuro (cor) e máscara das rachaduras incandescentes (branco). */
-function coal(seed: number, glow: boolean) {
-  return memo(`coal|${seed}|${glow}`, 160, 160, (g, w, h) =>
-    pixels(g, w, h, (x, y, o) => {
-      const dx = (x + 0.5 - w / 2) / (w * 0.44);
-      const dy = (y + 0.5 - h * 0.55) / (w * 0.32);
-      const r = Math.sqrt(dx * dx + dy * dy);
-      const th = Math.atan2(dy, dx);
-      const edgeR = 0.62 + 0.4 * fbm(Math.cos(th) * 2.4 + seed, Math.sin(th) * 2.4, seed, 4); // contorno irregular
-      if (r > edgeR + 0.02) return;
-      const aa = clamp01((edgeR - r) * w * 0.3 + 0.5);
-      const e = clamp01(1 - r / edgeR); // 0 na borda, 1 no meio
-      const ridge = 1 - Math.abs(2 * fbm(x / 20, y / 20, seed + 5, 4) - 1);
-      const crack = smooth(0.9, 0.985, ridge);
-      if (glow) {
-        const patch = smooth(0.52, 0.8, fbm(x / 36, y / 36, seed + 9, 3));
-        const under = smooth(0.25, 1, dy) * (0.5 + 0.5 * e); // embaixo, onde encosta nas outras
-        o[0] = o[1] = o[2] = 255;
-        o[3] = 255 * aa * clamp01(crack * (0.4 + 0.7 * e) + patch * 0.3 * (0.3 + e) + under * 0.45);
-      } else {
-        const dome = Math.sqrt(e);
-        const top = clamp01(0.55 - dy * 0.5);
-        const tex = 0.7 + 0.6 * fbm(x / 6, y / 6, seed + 2, 3);
-        const ash = smooth(0.45, 0.7, fbm(x / 9, y / 9, seed + 7, 4)); // cinza clara por cima
-        const lum = (0.035 + 0.1 * dome * top + 0.22 * ash * dome * top) * tex * (1 - crack * 0.7);
-        o[0] = lum * 255;
-        o[1] = lum * 240;
-        o[2] = lum * 228;
-        o[3] = 255 * aa;
-      }
-    }),
-  );
-}
+// Irritação — Fogueira: fogo de verdade numa clareira à noite. O fogo é sempre quente (laranja);
+// a cor escolhida só tinge a noite (céu, mata, lua, fumaça). Tudo que é parado fica em cache.
 
 /** Fumaça que se repete na vertical (máscara branca). */
 function smokeMask() {
@@ -1008,142 +977,821 @@ function smokeMask() {
   );
 }
 
-/** Cinzas do chão (máscara branca granulada). */
-function ashMask() {
-  return memo("ash", 160, 64, (g, w, h) =>
-    pixels(g, w, h, (x, y, o) => {
-      const n = fbm(x / 9, y / 4, 81, 4);
-      const sp = hash(x, y, 82) > 0.93 ? 0.6 : 0;
-      o[0] = o[1] = o[2] = 255;
-      o[3] = 255 * clamp01(smooth(0.35, 0.75, n) * 0.7 + sp) * smooth(0, 0.35, y / h) * (1 - smooth(0.6, 1, y / h));
-    }),
-  );
+/** Ruído de células (Worley): [distância até a borda da célula, número da célula 0..1]. */
+function worley(x: number, y: number, s: number): [number, number] {
+  const xi = Math.floor(x);
+  const yi = Math.floor(y);
+  let f1 = 9;
+  let f2 = 9;
+  let id = 0;
+  for (let j = -1; j <= 1; j++) {
+    for (let i = -1; i <= 1; i++) {
+      const gx = xi + i;
+      const gy = yi + j;
+      const d = Math.hypot(gx + hash(gx, gy, s) - x, gy + hash(gx, gy, s + 1) - y);
+      if (d < f1) {
+        f2 = f1;
+        f1 = d;
+        id = hash(gx, gy, s + 2);
+      } else if (d < f2) f2 = d;
+    }
+  }
+  return [f2 - f1, id];
 }
 
-let smokeBuf: HTMLCanvasElement | null = null;
+/** Como `pixels`, mas gera três imagens de uma vez (corpo, luz do fogo, brasa). */
+function pixels3(w: number, h: number, fn: (x: number, y: number, a: number[], b: number[], c: number[]) => void) {
+  const cs = [newCanvas(w, h), newCanvas(w, h), newCanvas(w, h)];
+  const imgs = cs.map((c) => c.getContext("2d")!.createImageData(w, h));
+  const os = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      for (const o of os) o[0] = o[1] = o[2] = o[3] = 0;
+      fn(x, y, os[0], os[1], os[2]);
+      const i = (y * w + x) * 4;
+      for (let k = 0; k < 3; k++) {
+        const d = imgs[k].data;
+        const o = os[k];
+        d[i] = o[0];
+        d[i + 1] = o[1];
+        d[i + 2] = o[2];
+        d[i + 3] = o[3];
+      }
+    }
+  }
+  cs.forEach((c, k) => c.getContext("2d")!.putImageData(imgs[k], 0, 0));
+  return cs;
+}
 
-/** Irritação — Brasa: carvões em brasa com faíscas e fumaça; o calor esfria até a cor escolhida. */
+/** Cor do fogo pela temperatura: 0 = vermelho escuro, 0.5 = laranja, 1 = amarelo quase branco. */
+function fireRGB(T: number, o: number[], a: number) {
+  const k = clamp01(T);
+  if (k < 0.35) {
+    const s = k / 0.35;
+    o[0] = 120 + 135 * s;
+    o[1] = 16 + 58 * s;
+    o[2] = 4 + 8 * s;
+  } else if (k < 0.7) {
+    const s = (k - 0.35) / 0.35;
+    o[0] = 255;
+    o[1] = 74 + 96 * s;
+    o[2] = 12 + 26 * s;
+  } else {
+    const s = (k - 0.7) / 0.3;
+    o[0] = 255;
+    o[1] = 170 + 72 * s;
+    o[2] = 38 + 140 * s;
+  }
+  o[3] = 255 * clamp01(a);
+}
+
+/** Desenha um cache já no tamanho da tela pixel a pixel (sem reescalar: bem mais rápido no celular). */
+function blit(ctx: CanvasRenderingContext2D, img: HTMLCanvasElement, x: number, y: number, w: number, h: number) {
+  const T = ctx.getTransform();
+  if (T.b === 0 && T.c === 0 && Math.abs(img.width - w * T.a) < 1.01 && Math.abs(img.height - h * T.d) < 1.01) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(img, Math.round(x * T.a + T.e), Math.round(y * T.d + T.f));
+    ctx.setTransform(T);
+  } else ctx.drawImage(img, x, y, w, h);
+}
+
+/** Medidas da cena (tudo relativo a `m`). */
+function fireGeo(w: number, h: number) {
+  const m = Math.min(w * 0.95, h * 0.52);
+  const cx = w / 2;
+  const fy = h * 0.62; // centro da fogueira no chão
+  // Recortes justos: camadas de trás (b) e da frente (f) da fogueira.
+  return { m, cx, fy, hy: h * 0.47, rx0: cx - m * 0.46, rw: m * 0.92, by0: fy - m * 0.18, bh: m * 0.27, fy0: fy - m * 0.13, fh: m * 0.3 };
+}
+
+// Toras: [x0, y0 (ponta de fora), x1, y1 (ponta no fogo), grossura] em unidades de m, a partir do centro.
+const LOGS_BACK: [number, number, number, number, number][] = [
+  [-0.31, -0.03, 0.0, -0.105, 0.062],
+  [0.32, -0.028, 0.005, -0.112, 0.058],
+];
+const LOGS_FRONT: [number, number, number, number, number][] = [
+  [-0.29, 0.076, 0.035, -0.068, 0.066],
+  [0.27, 0.086, -0.03, -0.062, 0.062],
+];
+
+/** Pedras do círculo: posição, tamanho e se ficam na frente do fogo. */
+function stoneList() {
+  const out: { x: number; y: number; s: number; a: number; front: boolean; i: number }[] = [];
+  const N = 15;
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * TAU + (rand(i + 1200) - 0.5) * 0.25;
+    const sn = Math.sin(a);
+    out.push({
+      x: Math.cos(a) * 0.33,
+      y: 0.014 + sn * 0.088,
+      s: 0.078 * (0.8 + 0.45 * rand(i + 1210)) * (1 + 0.16 * sn),
+      a,
+      front: sn > 0.12,
+      i,
+    });
+  }
+  return out.sort((p, q) => p.y - q.y);
+}
+
+/** Pedra: corpo (luz da lua), luz quente do lado do fogo. */
+function stoneMaps(seed: number, a: number) {
+  let lx = -Math.cos(a);
+  let ly = -0.55;
+  let lz = -Math.sin(a);
+  const ln = Math.hypot(lx, ly, lz);
+  lx /= ln;
+  ly /= ln;
+  lz /= ln;
+  return pixels3(64, 48, (x, y, base, lit) => {
+    const px = (x + 0.5 - 32) / 29;
+    const py = (y + 0.5 - 28) / 19;
+    const th = Math.atan2(py, px);
+    const edge = 0.78 + 0.22 * fbm(Math.cos(th) * 1.4 + seed, Math.sin(th) * 1.4, seed, 3);
+    const flat = py > 0.5 ? (py - 0.5) * 3 : 0; // apoiada no chão: base achatada
+    const r = Math.hypot(px, py) / edge + flat;
+    if (r >= 1) return;
+    const aa = clamp01((1 - r) * 12);
+    let nx = px / edge + (fbm(x / 5, y / 5, seed + 3, 3) - 0.5) * 0.7;
+    let ny = py / edge + (fbm(x / 5, y / 5, seed + 4, 3) - 0.5) * 0.7;
+    const q = nx * nx + ny * ny;
+    let nz = Math.sqrt(Math.max(0.04, 1 - Math.min(0.96, q)));
+    const nl = Math.hypot(nx, ny, nz);
+    nx /= nl;
+    ny /= nl;
+    nz /= nl;
+    const alb = (0.42 + 0.4 * fbm(x / 7, y / 7, seed + 1, 3) + (hash(x, y, seed) > 0.9 ? 0.12 : 0)) * (1 - 0.55 * smooth(0.25, 0.8, py));
+    const amb = 0.07 + 0.13 * clamp01(-ny) + 0.05 * nz;
+    const tone = 0.95 + 0.1 * fbm(x / 12, y / 12, seed + 6, 2);
+    base[0] = 230 * alb * amb * tone;
+    base[1] = 226 * alb * amb;
+    base[2] = 222 * alb * amb / tone;
+    base[3] = 255 * aa;
+    const dif = Math.max(0, nx * lx + ny * ly + nz * lz);
+    lit[0] = 255;
+    lit[1] = 138;
+    lit[2] = 62;
+    lit[3] = 255 * aa * clamp01(Math.pow(dif, 1.3) * alb * 1.25);
+  });
+}
+
+/** Tora: casca, carvão rachado (couro de jacaré), luz do fogo e rachaduras em brasa. Ponta do fogo à direita. */
+function logMaps(seed: number, back: boolean) {
+  const W = 224;
+  const H = 40;
+  return pixels3(W, H, (x, y, base, lit, glow) => {
+    const u = (x + 0.5) / W;
+    const v = (y + 0.5 - H / 2) / (H * 0.42);
+    const taper = 1 - 0.55 * smooth(0.82, 1, u) * (0.6 + 0.4 * fbm(u * 10, v * 2, seed + 9, 2));
+    const edge = (1 - 0.07 * fbm(u * 18, 0.5, seed, 3)) * taper;
+    const av = Math.abs(v);
+    if (av >= edge || u > 0.995) return;
+    const aa = clamp01((edge - av) * H * 0.42) * clamp01((0.995 - u) * W * 0.5);
+    const vn = v / edge;
+    const shade = Math.sqrt(1 - vn * vn);
+    const burn = smooth(0.5, 1, u);
+    const char = smooth(0.22, 0.68, u + (fbm(u * 5, vn * 2 + 3, seed + 3, 3) - 0.5) * 0.45);
+    const ridge = 1 - Math.abs(2 * fbm(u * 5, vn * 6, seed + 1, 4) - 1);
+    const bark = 0.35 + 0.75 * ridge * ridge;
+    const [e, id] = worley(x / 7, Math.asin(Math.max(-1, Math.min(1, vn))) * 2.6 + seed * 3, seed + 5);
+    const crack = 1 - smooth(0.02, 0.11, e);
+    const patch = smooth(0.38, 0.68, fbm(x / 16, y / 9, seed + 8, 3));
+    const ash = smooth(0.55, 0.78, fbm(x / 9, y / 7, seed + 4, 3)) * char;
+    const cc = 0.7 + 0.6 * id;
+    let r = lerp(82 * bark, 28 * cc, char);
+    let g = lerp(58 * bark, 24 * cc, char);
+    let b = lerp(40 * bark, 22 * cc, char);
+    r = lerp(r, 96, ash * 0.5);
+    g = lerp(g, 92, ash * 0.5);
+    b = lerp(b, 88, ash * 0.5);
+    const dark = 1 - 0.85 * crack * char;
+    const alb = ((r + g + b) / 3 / 90) * dark;
+    const amb = (0.2 + 0.8 * shade) * (0.55 + 0.45 * clamp01(-vn)) * 0.5;
+    base[0] = r * amb * dark;
+    base[1] = g * amb * dark;
+    base[2] = b * amb * dark;
+    base[3] = 255 * aa;
+    // Luz das chamas: toras de trás recebem de frente; as da frente só nas bordas (fogo atrás delas).
+    const side = back
+      ? (0.35 + 0.65 * shade) * (0.3 + 0.7 * u)
+      : (smooth(0.35, 0.95, -vn) * 0.85 + smooth(0.4, 1, vn) * 0.5 * u) * (0.35 + 0.65 * u) * (1 - 0.65 * smooth(0.78, 1, u));
+    lit[0] = 255;
+    lit[1] = 140;
+    lit[2] = 68;
+    lit[3] = 255 * aa * clamp01(side * alb * 1.1);
+    // Brasa: rachaduras do carvão, ponta queimando e a parte de baixo perto do fogo.
+    const gv = clamp01(
+      char * crack * burn * (0.25 + 0.75 * id) * (0.25 + 0.95 * patch) +
+        smooth(0.9, 1, u) * (0.2 + 0.35 * patch) +
+        (back ? 0.12 : 0.4) * smooth(0.3, 1, vn) * burn * (0.4 + 0.6 * patch),
+    );
+    if (gv > 0.01) fireRGB(0.12 + 0.5 * gv, glow, gv * aa);
+  });
+}
+
+/** Ponta cortada da tora (anéis da madeira). */
+function capSprite() {
+  const c = newCanvas(32, 32);
+  pixels(c.getContext("2d")!, 32, 32, (x, y, o) => {
+    const dx = (x + 0.5 - 16) / 15;
+    const dy = (y + 0.5 - 16) / 15;
+    const r = Math.hypot(dx, dy) * (0.92 + 0.08 * fbm(Math.atan2(dy, dx) * 2, 0, 5, 2));
+    if (r >= 1) return;
+    const ring = 0.75 + 0.25 * Math.sin(r * 26 + fbm(x / 5, y / 5, 7, 2) * 3);
+    const barkE = smooth(0.8, 0.9, r);
+    const l = lerp(0.55 * ring * (1 - 0.4 * r), 0.25, barkE) * 0.45;
+    o[0] = 150 * l;
+    o[1] = 112 * l;
+    o[2] = 80 * l;
+    o[3] = 255 * clamp01((1 - r) * 15);
+  });
+  return c;
+}
+
+/** Leito de brasas: pedaços de carvão (corpo) e duas versões do brilho para cintilar. */
+function coalMaps() {
+  const W = 192;
+  const H = 56;
+  return pixels3(W, H, (x, y, base, ga, gb) => {
+    const px = (x + 0.5 - W / 2) / (W * 0.48);
+    const py = (y + 0.5 - H * 0.55) / (H * 0.42);
+    const th = Math.atan2(py, px);
+    const edge = 0.82 + 0.18 * fbm(Math.cos(th) * 2 + 3, Math.sin(th) * 2, 601, 3);
+    const r = Math.hypot(px, py) / edge;
+    if (r >= 1) return;
+    const soft = 1 - smooth(0.6, 1, r);
+    const mound = 1 - r * r;
+    const [e, id] = worley(x / 8.5, y / 5.5, 611);
+    const gap = 1 - smooth(0.03, 0.28, e);
+    const ash = smooth(0.58, 0.8, fbm(x / 7, y / 5, 615, 3));
+    const l = (0.06 + 0.1 * smooth(0, 0.6, e) * (0.6 + 0.8 * id)) * (1 - gap * 0.7);
+    base[0] = 255 * lerp(l, 0.32, ash * 0.6);
+    base[1] = 236 * lerp(l, 0.31, ash * 0.6);
+    base[2] = 220 * lerp(l, 0.3, ash * 0.6);
+    base[3] = 255 * soft;
+    const surfA = smooth(0.55, 0.85, fbm(x / 6, y / 4, 612, 3)) * (0.3 + 0.7 * hash(Math.floor(id * 1e4), 1, 616));
+    const surfB = smooth(0.55, 0.85, fbm(x / 6 + 9, y / 4, 613, 3)) * (0.3 + 0.7 * hash(Math.floor(id * 1e4), 2, 616));
+    const pa = smooth(0.35, 0.7, fbm(x / 18, y / 9, 617, 3));
+    const pb = smooth(0.35, 0.7, fbm(x / 18 + 4, y / 9, 618, 3));
+    const hot = (0.3 + 0.7 * mound) * (1 - ash * 0.85);
+    const ka = clamp01((gap * (0.3 + 0.7 * id) * (0.2 + 0.9 * pa) + surfA * 0.45 * pa) * hot);
+    const kb = clamp01((gap * (0.3 + 0.7 * (1 - id)) * (0.2 + 0.9 * pb) + surfB * 0.45 * pb) * hot);
+    if (ka > 0.01) fireRGB(0.1 + 0.6 * ka * (0.6 + 0.4 * mound), ga, ka * soft);
+    if (kb > 0.01) fireRGB(0.1 + 0.6 * kb * (0.6 + 0.4 * mound), gb, kb * soft);
+  });
+}
+
+/** Língua de fogo: corpo de gota com bordas rasgadas, núcleo amarelo, bordas vermelhas. */
+let flameSprites: HTMLCanvasElement[] | null = null;
+function flameTongues() {
+  if (flameSprites) return flameSprites;
+  flameSprites = [0, 1, 2, 3, 4, 5].map((k) => {
+    const wisp = k >= 4; // pedaço solto: fino, pontudo nas duas pontas e mais vermelho
+    const c = newCanvas(64, 160);
+    pixels(c.getContext("2d")!, 64, 160, (x, y, o) => {
+      const u = ((x + 0.5) / 64) * 2 - 1;
+      const v = 1 - (y + 0.5) / 160;
+      const prof = wisp
+        ? Math.pow(Math.sin(Math.PI * Math.pow(v, 0.8)), 1.2) * 0.75
+        : Math.sqrt(smooth(0, 0.2, v)) * Math.pow(1 - v, 0.85) * 0.9;
+      const off = (fbm(v * 2.2, k * 3.7, 401 + k, 3) - 0.5) * 1.2 * v;
+      const q = Math.abs(u - off) / Math.max(0.001, prof);
+      if (q >= 1) return;
+      const tear = smooth(0.3, 0.62, fbm(u * 2.4 + off, v * 3.6 - k, 420 + k, 3) + (1 - v) * 0.5);
+      const streak = 0.6 + 0.55 * fbm(u * 4.5, v * 1.4 + k * 2, 430 + k, 3);
+      const a = (1 - smooth(wisp ? 0.05 : 0.4, 1, q)) * tear * (1 - smooth(0.7, 1, v));
+      if (a <= 0.004) return;
+      const T = Math.pow(1 - q, 0.7) * (wisp ? 0.75 - 0.35 * v : 1 - v * 0.9) * streak * 1.15;
+      fireRGB(T, o, a * (0.3 + 0.7 * clamp01(T * 1.2)));
+    });
+    return c;
+  });
+  return flameSprites;
+}
+
+/** Pinheiro em silhueta (camadas de galhos), como caminho. */
+function spruce(g: CanvasRenderingContext2D, x: number, by: number, ht: number, wd: number, seed: number) {
+  const tiers = 7 + Math.floor(rand(seed) * 5);
+  const n = tiers * 4;
+  const trunk = wd * 0.05;
+  const low = ht * 0.06;
+  g.moveTo(x - trunk, by);
+  g.lineTo(x - trunk, by - low);
+  for (const side of [-1, 1]) {
+    for (let j = 0; j <= n; j++) {
+      const k = side < 0 ? j : n - j;
+      const v = k / n;
+      const tier = (v * tiers + rand(seed + 3) * 0.5) % 1;
+      const hw = (wd / 2) * Math.pow(1 - v, 1.1) * (1 - 0.5 * tier) * (0.8 + 0.4 * rand(seed + k * 7 + (side > 0 ? 500 : 0)));
+      const droop = (1 - tier) * ht * 0.012;
+      g.lineTo(x + side * Math.max(trunk, hw), by - low - v * (ht - low) + droop);
+    }
+    if (side < 0) g.lineTo(x + (rand(seed + 9) - 0.5) * wd * 0.04, by - ht * 1.02);
+  }
+  g.lineTo(x + trunk, by - low);
+  g.lineTo(x + trunk, by);
+  g.closePath();
+}
+
+/** Árvores grandes das bordas (perto da câmera). */
+function nearTrees(w: number, h: number, hy: number): [number, number, number, number, number][] {
+  return [
+    [-0.04 * w, hy + h * 0.05, h * 0.62, w * 0.36, 31],
+    [0.12 * w, hy + h * 0.015, h * 0.4, w * 0.22, 32],
+    [0.9 * w, hy + h * 0.035, h * 0.56, w * 0.32, 33],
+    [1.05 * w, hy + h * 0.07, h * 0.7, w * 0.36, 34],
+  ];
+}
+
+/** Chão da clareira (cor do solo, sem luz): terra, capim e cinzas dentro do círculo, em perspectiva. */
+function groundAlbedo(w: number, h: number) {
+  const G = fireGeo(w, h);
+  const gw = Math.ceil(w / 2);
+  const gh = Math.ceil((h - G.hy) / 2);
+  const c = newCanvas(gw, gh);
+  pixels(c.getContext("2d")!, gw, gh, (x, y, o) => {
+    const X = x * 2;
+    const Y = G.hy + y * 2;
+    const dy = Y - G.hy + 3;
+    const z = (h * 0.3) / dy;
+    const wx = ((X - G.cx) / dy) * 0.8;
+    const big = fbm(wx * 1.2, z * 1.5, 301, 3);
+    const fine = fbm(wx * 7, z * 9, 302, 3);
+    const dw = 1 - smooth(1, 5, z);
+    const grass = smooth(0.45, 0.62, big);
+    const mod = 0.75 + (fine - 0.5) * 1.1 * dw + (hash(X, Y, 303) > 0.96 ? 0.25 * dw : 0);
+    let r = lerp(0.5, 0.26, grass);
+    let gg = lerp(0.41, 0.3, grass);
+    let b = lerp(0.32, 0.19, grass);
+    const e = Math.hypot((X - G.cx) / (G.m * 0.35), (Y - G.fy - G.m * 0.012) / (G.m * 0.097));
+    const ash = 1 - smooth(0.7, 1, e);
+    const scorch = smooth(0.85, 1.05, e) * (1 - smooth(1.1, 1.9, e));
+    r = lerp(r, 0.46, ash) * (1 - 0.5 * scorch);
+    gg = lerp(gg, 0.44, ash) * (1 - 0.5 * scorch);
+    b = lerp(b, 0.42, ash) * (1 - 0.5 * scorch);
+    o[0] = 255 * clamp01(r * mod);
+    o[1] = 255 * clamp01(gg * mod);
+    o[2] = 255 * clamp01(b * mod);
+    o[3] = 255;
+  });
+  return c;
+}
+
+/** Camadas da fogueira que não dependem da cor escolhida (feitas uma vez por tamanho de tela). */
+type FireLayers = {
+  key: string;
+  albedo: HTMLCanvasElement;
+  warm: HTMLCanvasElement;
+  wy0: number;
+  backC: HTMLCanvasElement;
+  backW: HTMLCanvasElement;
+  backGA: HTMLCanvasElement;
+  backGB: HTMLCanvasElement;
+  frontC: HTMLCanvasElement;
+  frontW: HTMLCanvasElement;
+  frontG: HTMLCanvasElement;
+};
+let fireCache: FireLayers | null = null;
+
+function fireLayers(w: number, h: number, d: number): FireLayers {
+  const key = `${Math.round(w)}|${Math.round(h)}|${d}`;
+  if (fireCache && fireCache.key === key) return fireCache;
+  const G = fireGeo(w, h);
+  const { m, cx, fy, hy, rx0, rw } = G;
+  const albedo = groundAlbedo(w, h);
+  const region = (y0: number, rh: number) => {
+    const c = newCanvas(rw * d, rh * d);
+    const g = c.getContext("2d")!;
+    g.scale(d, d);
+    g.translate(-rx0, -y0);
+    return [c, g] as const;
+  };
+
+  // Luz quente no chão (já multiplicada pela cor do solo), com sombras das pedras.
+  const R = Math.max(m * 0.8, w * 0.5);
+  const wy0 = Math.min(hy - h * 0.03, fy - m * 0.5);
+  const warm = newCanvas(w * d, (fy + m * 0.01 + R * 0.3 - wy0) * d);
+  {
+    const g = warm.getContext("2d")!;
+    g.scale(d, d);
+    g.translate(0, -wy0);
+    g.fillStyle = "#000";
+    g.fillRect(0, wy0, w, h);
+    g.drawImage(albedo, 0, hy, w, h - hy);
+    g.globalCompositeOperation = "multiply";
+    g.save();
+    g.translate(cx, fy + m * 0.01);
+    g.scale(1, 0.3);
+    const rg = g.createRadialGradient(0, 0, 0, 0, 0, R);
+    rg.addColorStop(0, "rgb(255,178,96)");
+    rg.addColorStop(0.18, "rgb(240,120,48)");
+    rg.addColorStop(0.45, "rgb(105,40,14)");
+    rg.addColorStop(0.75, "rgb(26,9,4)");
+    rg.addColorStop(1, "rgb(0,0,0)");
+    g.fillStyle = rg;
+    g.fillRect(-w * 2, -h * 5, w * 4, h * 10);
+    g.restore();
+    g.globalCompositeOperation = "source-over";
+    // Sombras das pedras, compridas para fora do fogo.
+    for (const s of stoneList()) {
+      const sx = cx + s.x * m;
+      const sy = fy + s.y * m;
+      const len = s.s * m * (1.3 + 0.8 * Math.max(0, Math.sin(s.a)));
+      g.save();
+      g.translate(sx + Math.cos(s.a) * len * 0.5, sy + Math.sin(s.a) * len * 0.3 + s.s * m * 0.1);
+      g.rotate(Math.atan2(Math.sin(s.a) * 0.3, Math.cos(s.a)));
+      g.scale(1, 0.32);
+      const sg = g.createRadialGradient(0, 0, 0, 0, 0, len * 0.75);
+      sg.addColorStop(0, "rgba(0,0,0,0.85)");
+      sg.addColorStop(1, "rgba(0,0,0,0)");
+      g.fillStyle = sg;
+      g.fillRect(-len, -len, len * 2, len * 2);
+      g.restore();
+    }
+    // Árvores da frente tapam o chão e ganham um reflexo quente bem leve na base.
+    for (const [x, by, ht, wd, seed] of nearTrees(w, h, hy)) {
+      g.beginPath();
+      spruce(g, x, by, ht, wd, seed);
+      g.fillStyle = "#000";
+      g.fill();
+      const tg = g.createLinearGradient(0, by, 0, by - ht * 0.45);
+      const k = 0.07 * (1 - smooth(w * 0.2, w * 0.7, Math.abs(x - cx)) * 0.6);
+      tg.addColorStop(0, `rgba(255,120,50,${k})`);
+      tg.addColorStop(1, "rgba(255,120,50,0)");
+      g.fillStyle = tg;
+      g.fill();
+    }
+    // Ar quente brilhando em volta das chamas.
+    g.globalCompositeOperation = "lighter";
+    g.globalAlpha = 0.3;
+    const ar = m * 0.42;
+    g.drawImage(glowSprite(24, 50, 90), cx - ar, fy - m * 0.12 - ar, ar * 2, ar * 2);
+    g.globalAlpha = 0.22;
+    g.drawImage(glowSprite(30, 62, 100), cx - ar * 0.55, fy - m * 0.1 - ar * 0.55, ar * 1.1, ar * 1.1);
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = "source-over";
+  }
+
+  const stones = stoneList();
+  const sMaps = stones.map((s) => stoneMaps(1300 + s.i * 7, s.a));
+  const drawStones = (g: CanvasRenderingContext2D, front: boolean, k: number) => {
+    stones.forEach((s, j) => {
+      if (s.front !== front) return;
+      const S = s.s * m;
+      g.drawImage(sMaps[j][k], cx + s.x * m - S / 2, fy + s.y * m - S * 0.62, S, S * 0.75);
+    });
+  };
+  const back = [1, 2].map((sd) => logMaps(1400 + sd * 11, true));
+  const front = [1, 2].map((sd) => logMaps(1500 + sd * 11, false));
+  const cap = capSprite();
+  const drawLogs = (g: CanvasRenderingContext2D, list: typeof LOGS_BACK, maps: HTMLCanvasElement[][], k: number) => {
+    list.forEach(([x0, y0, x1, y1, th], j) => {
+      const ax = cx + x0 * m;
+      const ay = fy + y0 * m;
+      const dx = (x1 - x0) * m;
+      const dy = (y1 - y0) * m;
+      const len = Math.hypot(dx, dy);
+      const T = th * m;
+      g.save();
+      g.translate(ax, ay);
+      g.rotate(Math.atan2(dy, dx));
+      if (dx < 0) g.scale(1, -1);
+      g.drawImage(maps[j][k], -T * 0.15, -T / 0.84 / 2, len + T * 0.15, T / 0.84);
+      if (k === 0) g.drawImage(cap, -T * 0.32, -T * 0.5, T * 0.34, T);
+      g.restore();
+    });
+  };
+  const coal = coalMaps();
+  const coalRect = (g: CanvasRenderingContext2D, c: HTMLCanvasElement) =>
+    g.drawImage(c, cx - m * 0.26, fy - m * 0.09, m * 0.52, m * 0.15);
+
+  const [backC, bc] = region(G.by0, G.bh);
+  drawStones(bc, false, 0);
+  coalRect(bc, coal[0]);
+  drawLogs(bc, LOGS_BACK, back, 0);
+  const [backW, bw] = region(G.by0, G.bh);
+  drawStones(bw, false, 1);
+  drawLogs(bw, LOGS_BACK, back, 1);
+  const [backGA, ga] = region(G.by0, G.bh);
+  coalRect(ga, coal[1]);
+  drawLogs(ga, LOGS_BACK, back, 2);
+  const [backGB, gb] = region(G.by0, G.bh);
+  coalRect(gb, coal[2]);
+  drawLogs(gb, LOGS_BACK, back, 2);
+  const [frontC, fc] = region(G.fy0, G.fh);
+  drawStones(fc, true, 0);
+  drawLogs(fc, LOGS_FRONT, front, 0);
+  const [frontW, fw] = region(G.fy0, G.fh);
+  drawStones(fw, true, 1);
+  drawLogs(fw, LOGS_FRONT, front, 1);
+  const [frontG, fg] = region(G.fy0, G.fh);
+  drawLogs(fg, LOGS_FRONT, front, 2);
+
+  fireCache = { key, albedo, warm, wy0, backC, backW, backGA, backGB, frontC, frontW, frontG };
+  return fireCache;
+}
+
+/** Noite (depende da cor): céu estrelado, lua, mata em camadas na névoa, chão ao luar. */
+function fireNight(w: number, h: number, hue: number, d: number, albedo: HTMLCanvasElement) {
+  const hu = step(hue, 10);
+  return memo(`fnight|${Math.round(w)}|${Math.round(h)}|${hu}|${d}`, w * d, h * d, (g) => {
+    g.scale(d, d);
+    const { cx, hy } = fireGeo(w, h);
+    const sk = g.createLinearGradient(0, 0, 0, hy);
+    sk.addColorStop(0, hsla(hu + 10, 40, 2.5, 1));
+    sk.addColorStop(0.5, hsla(hu + 5, 35, 6, 1));
+    sk.addColorStop(1, hsla(hu, 30, 13, 1));
+    g.fillStyle = sk;
+    g.fillRect(0, 0, w, hy + 2);
+    g.globalCompositeOperation = "lighter";
+    g.globalAlpha = 0.85;
+    g.drawImage(starField(w, hy, hu, 3, 320), 0, 0);
+    // Lua com halo e nuvens finas passando na frente.
+    const mx = w * 0.3;
+    const my = h * 0.19;
+    const mr = Math.min(w, h) * 0.034;
+    g.globalAlpha = 0.22;
+    g.drawImage(glowSprite(hu + 20, 70, 30), mx - mr * 9, my - mr * 9, mr * 18, mr * 18);
+    g.globalAlpha = 0.5;
+    g.drawImage(glowSprite(hu + 20, 80, 25), mx - mr * 2.6, my - mr * 2.6, mr * 5.2, mr * 5.2);
+    g.globalCompositeOperation = "source-over";
+    g.globalAlpha = 0.95;
+    g.drawImage(moonSprite(hu), mx - mr, my - mr, mr * 2, mr * 2);
+    g.globalAlpha = 0.16;
+    const cl = tint(cloudMask(7), `fcl|${hu}`, hsla(hu, 18, 55, 1));
+    g.drawImage(cl, -w * 0.2, my - h * 0.03, w * 1.5, h * 0.06);
+    g.globalAlpha = 0.1;
+    g.drawImage(cl, w * 0.1, h * 0.27, w * 1.6, h * 0.05);
+    g.globalAlpha = 1;
+    // Morros e mata ao longe (perspectiva atmosférica: mais claros e azulados).
+    g.fillStyle = hsla(hu, 22, 9, 1);
+    g.beginPath();
+    g.moveTo(0, hy);
+    for (let x = 0; x <= w + 4; x += 4) {
+      const u = x / w;
+      g.lineTo(x, hy - h * 0.06 - h * 0.05 * fbm(u * 2.2, 0.3, 501, 4));
+    }
+    g.lineTo(w, hy);
+    g.fill();
+    g.fillStyle = hsla(hu, 22, 7, 1);
+    g.beginPath();
+    for (let i = 0; i < 46; i++) {
+      const x = (i / 45) * w * 1.1 - w * 0.05 + (rand(i + 520) - 0.5) * 12;
+      const ht = h * (0.05 + 0.05 * rand(i + 521));
+      spruce(g, x, hy - h * 0.012, ht, ht * 0.42, 530 + i);
+    }
+    g.fill();
+    let fog = g.createLinearGradient(0, hy - h * 0.07, 0, hy + h * 0.01);
+    fog.addColorStop(0, hsla(hu, 22, 16, 0));
+    fog.addColorStop(1, hsla(hu, 22, 16, 0.6));
+    g.fillStyle = fog;
+    g.fillRect(0, hy - h * 0.07, w, h * 0.08);
+    g.fillStyle = hsla(hu, 28, 3.6, 1);
+    g.beginPath();
+    for (let i = 0; i < 26; i++) {
+      const x = (i / 25) * w * 1.1 - w * 0.05 + (rand(i + 540) - 0.5) * 18;
+      const ht = h * (0.09 + 0.08 * rand(i + 541)) * (1 - 0.35 * Math.exp(-(((x - cx) / (w * 0.18)) ** 2)));
+      spruce(g, x, hy + h * 0.004, ht, ht * 0.4, 550 + i);
+    }
+    g.fill();
+    // Chão ao luar.
+    g.drawImage(albedo, 0, hy, w, h - hy);
+    g.globalCompositeOperation = "multiply";
+    const gr = g.createLinearGradient(0, hy, 0, h);
+    gr.addColorStop(0, hsla(hu, 24, 15, 1));
+    gr.addColorStop(0.15, hsla(hu, 28, 12, 1));
+    gr.addColorStop(0.6, hsla(hu, 35, 6, 1));
+    gr.addColorStop(1, hsla(hu, 40, 3, 1));
+    g.fillStyle = gr;
+    g.fillRect(0, hy, w, h - hy);
+    g.globalCompositeOperation = "source-over";
+    fog = g.createLinearGradient(0, hy - h * 0.02, 0, hy + h * 0.035);
+    fog.addColorStop(0, hsla(hu, 20, 16, 0));
+    fog.addColorStop(0.5, hsla(hu, 20, 16, 0.35));
+    fog.addColorStop(1, hsla(hu, 20, 16, 0));
+    g.fillStyle = fog;
+    g.fillRect(0, hy - h * 0.02, w, h * 0.055);
+    // Árvores grandes nas bordas, quase pretas.
+    g.fillStyle = hsla(hu, 30, 2.2, 1);
+    g.beginPath();
+    for (const [x, by, ht, wd, seed] of nearTrees(w, h, hy)) spruce(g, x, by, ht, wd, seed);
+    g.fill();
+    // Sombra para o texto branco (em cima e embaixo), já embutida no fundo.
+    let ts = g.createLinearGradient(0, 0, 0, h * 0.16);
+    ts.addColorStop(0, "rgba(0,0,0,0.4)");
+    ts.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = ts;
+    g.fillRect(0, 0, w, h * 0.16);
+    ts = g.createLinearGradient(0, h * 0.66, 0, h);
+    ts.addColorStop(0, "rgba(0,0,0,0)");
+    ts.addColorStop(0.5, "rgba(0,0,0,0.3)");
+    ts.addColorStop(1, "rgba(0,0,0,0.4)");
+    g.fillStyle = ts;
+    g.fillRect(0, h * 0.66, w, h * 0.34);
+  });
+}
+
+const SPARK_HUE = [44, 34, 22, 12];
+const SPARK_COL = SPARK_HUE.map((hu, i) => hsla(hu, 100, 82 - i * 8, 1));
+let smokeBuf: HTMLCanvasElement | null = null;
+let fireClock = -1;
+let firePh = 0;
+
+/** Irritação — Fogueira: começa viva e vai se acalmando até virar brasas quentes com poucas faíscas. */
 export function ember(f: Frame) {
   const { ctx, w, h, t, breath, progress } = f;
-  const cool = ease(progress * 1.2);
-  const hue = lerp(8, f.hue, cool); // começa vermelho e esfria até a cor escolhida
-  const hk = step(hue, 6);
-  const cx = w / 2;
-  const by = h * 0.54; // centro do monte de brasas
-  const m = Math.min(w, h * 0.8);
-  const heat = 1 - 0.4 * cool;
-  const pulse = 0.5 + 0.5 * breath; // inspirar = soprar a brasa
+  const d = Math.min(1.5, Math.max(1, ctx.getTransform().a || 1));
+  const G = fireGeo(w, h);
+  const { m, cx, fy, rx0, rw, by0, bh, fy0, fh } = G;
+  const calm = smooth(0.04, 0.9, progress);
+  const fs = lerp(1, 0.1, calm); // força das chamas
+  // Relógio das faíscas: andam mais devagar na expiração (não avança 2x no mesmo quadro).
+  if (t !== fireClock) {
+    const dt = t - fireClock;
+    const sp = (0.5 + 0.65 * breath) * lerp(1, 0.6, calm);
+    firePh = dt > 0 && dt < 0.5 ? firePh + dt * sp : t * 0.85 * lerp(1, 0.6, calm);
+    fireClock = t;
+  }
+  const flick = 0.82 + 0.22 * vnoise(t * 7, 1.5, 61) + 0.06 * Math.sin(t * 13.1);
+  const I = clamp01((0.3 + 0.7 * fs) * (0.84 + 0.22 * breath) * flick);
+  const E = clamp01((0.5 + 0.5 * breath) * (0.75 + 0.55 * calm));
+  const GL = clamp01((0.45 + 0.55 * breath) * (0.75 + 0.45 * calm) * (0.92 + 0.08 * flick));
 
-  // Fundo escuro com calor no meio.
-  const bg = ctx.createRadialGradient(cx, by, 0, cx, by, Math.max(w, h) * 0.75);
-  bg.addColorStop(0, hsla(hue, 55, 9 + 5 * breath, 1));
-  bg.addColorStop(0.35, hsla(hue + 10, 40, 4, 1));
-  bg.addColorStop(1, hsla(hue + 20, 30, 1.5, 1));
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, w, h);
+  const L = fireLayers(w, h, d);
+  blit(ctx, fireNight(w, h, f.hue, d, L.albedo), 0, 0, w, h);
 
-  // Fumaça subindo atrás, iluminada por baixo (canvas pequeno com máscara de fade).
-  if (!smokeBuf) smokeBuf = newCanvas(128, 256);
+  // Luz do fogo: no ar, no chão (tremendo) e nas pedras/toras de trás.
+  ctx.globalCompositeOperation = "lighter";
+  ctx.globalAlpha = I;
+  blit(ctx, L.warm, 0, L.wy0, w, L.warm.height / d);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = "source-over";
+  blit(ctx, L.backC, rx0, by0, rw, bh);
+  ctx.globalCompositeOperation = "lighter";
+  ctx.globalAlpha = I;
+  blit(ctx, L.backW, rx0, by0, rw, bh);
+  // Brasas e rachaduras: duas versões que se alternam devagar (cintilar do carvão).
+  const sh = 0.5 + 0.5 * Math.sin(t * 0.9);
+  ctx.globalAlpha = E * (0.3 + 0.55 * sh);
+  blit(ctx, L.backGA, rx0, by0, rw, bh);
+  ctx.globalAlpha = E * (0.85 - 0.55 * sh);
+  blit(ctx, L.backGB, rx0, by0, rw, bh);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = "source-over";
+
+  // Fumaça subindo, iluminada por baixo pelo fogo e tingida pela noite em cima.
+  if (!smokeBuf) smokeBuf = newCanvas(64, 128);
   const sg = smokeBuf.getContext("2d")!;
-  sg.globalCompositeOperation = "copy";
   const sm = smokeMask();
-  const off = (t * 14 * lerp(1, 0.5, cool)) % 256;
-  sg.drawImage(sm, 0, -off + 256, 128, 256);
+  const off = ((t * 9 * lerp(1, 0.6, calm)) % 128 + 128) % 128;
+  sg.globalCompositeOperation = "copy";
+  sg.drawImage(sm, 0, 128 - off, 64, 128);
   sg.globalCompositeOperation = "source-over";
-  sg.drawImage(sm, 0, -off, 128, 256);
-  sg.globalCompositeOperation = "destination-in";
-  const fm = sg.createLinearGradient(0, 0, 0, 256);
-  fm.addColorStop(0, "rgba(0,0,0,0)");
-  fm.addColorStop(0.45, "rgba(0,0,0,0.8)");
-  fm.addColorStop(0.9, "rgba(0,0,0,1)");
-  fm.addColorStop(1, "rgba(0,0,0,0)");
-  sg.fillStyle = fm;
-  sg.fillRect(0, 0, 128, 256);
+  sg.drawImage(sm, 0, -off, 64, 128);
   sg.globalCompositeOperation = "source-in";
-  sg.fillStyle = hsla(hue + 10, 25, 45, 1);
-  sg.fillRect(0, 0, 128, 256);
-  ctx.globalAlpha = 0.2 + 0.1 * breath;
-  ctx.drawImage(smokeBuf, cx - w * 0.45 + Math.sin(t * 0.1) * 10, h * 0.08, w * 0.9, by - h * 0.06);
+  const sgr = sg.createLinearGradient(0, 0, 0, 128);
+  sgr.addColorStop(0, hsla(f.hue, 14, 30, 0));
+  sgr.addColorStop(0.35, hsla(f.hue, 14, 34, 0.7));
+  sgr.addColorStop(0.8, hsla(24, 40, 42, 0.9));
+  sgr.addColorStop(1, "rgba(150,90,50,0)");
+  sg.fillStyle = sgr;
+  sg.fillRect(0, 0, 64, 128);
+  ctx.globalAlpha = (0.16 + 0.14 * calm) * (0.85 + 0.15 * breath);
+  const smTop = h * 0.12;
+  ctx.drawImage(smokeBuf, cx - m * 0.25 + Math.sin(t * 0.13) * m * 0.03, smTop, m * 0.5, fy - m * 0.15 - smTop);
   ctx.globalAlpha = 1;
 
-  // Chão de cinzas iluminado pela brasa, apagando para longe.
+  // Chamas: línguas que tremem e se inclinam, mais pedaços que se soltam e sobem.
   ctx.globalCompositeOperation = "lighter";
-  const gy = by + m * 0.02;
-  ctx.globalAlpha = 0.35 * pulse * heat + 0.1;
-  ctx.drawImage(tint(ashMask(), `ashT|${hk}`, hsla(hue, 80, 45, 1)), -w * 0.1, gy - h * 0.03, w * 1.2, h * 0.2);
+  const fl = flameTongues();
+  const H0 = m * 0.5 * fs * (0.8 + 0.32 * breath);
+  const spread = m * 0.3 * (0.4 + 0.6 * fs);
+  const baseY = fy - m * 0.04;
+  const wind = Math.sin(t * 0.31) * 0.1 + Math.sin(t * 0.83) * 0.05;
+  light(ctx, glowSprite(16, 52, 100), cx, fy - m * 0.03, m * 0.26, 0.28 * E * calm);
+  ctx.globalAlpha = 0.55 * I;
+  ctx.drawImage(glowSprite(36, 78, 100), cx - spread * 0.65, baseY - m * 0.05, spread * 1.3, m * 0.08);
   ctx.globalAlpha = 1;
-  ctx.save();
-  ctx.translate(cx, gy + h * 0.02);
-  ctx.scale(1, 0.22);
-  const pool = ctx.createRadialGradient(0, 0, 0, 0, 0, w * 0.6);
-  pool.addColorStop(0, hsla(hue, 90, 50, 0.4 * pulse * heat));
-  pool.addColorStop(0.4, hsla(hue, 90, 40, 0.12 * pulse * heat));
-  pool.addColorStop(1, hsla(hue, 90, 40, 0));
-  ctx.fillStyle = pool;
-  ctx.fillRect(-w * 0.6, -w * 0.6, w * 1.2, w * 1.2);
-  ctx.restore();
-  ctx.globalCompositeOperation = "source-over";
-  // Escurece o chão longe da brasa (e protege a área do texto).
-  const dark = ctx.createLinearGradient(0, gy + h * 0.06, 0, h * 0.85);
-  dark.addColorStop(0, "rgba(0,0,0,0)");
-  dark.addColorStop(1, "rgba(0,0,0,0.85)");
-  ctx.fillStyle = dark;
-  ctx.fillRect(0, gy + h * 0.06, w, h - gy);
-
-  // Calor geral subindo.
-  ctx.globalCompositeOperation = "lighter";
-  light(ctx, glowSprite(hue, 60, 60), cx, by, m * (0.55 + 0.1 * breath), 0.16 * pulse * heat + 0.05);
-
-  // Carvões (de trás para frente): corpo escuro + rachaduras que brilham com a respiração.
-  const coals: [number, number, number, number][] = [
-    [-0.2, -0.04, 0.22, 1],
-    [0.2, -0.03, 0.24, 2],
-    [0.02, -0.07, 0.32, 3],
-    [-0.11, 0.04, 0.26, 4],
-    [0.12, 0.06, 0.24, 5],
-  ];
-  for (const [dx, dy, size, seed] of coals) {
-    const x = cx + dx * m;
-    const y = by + dy * m;
-    const s = size * m * 1.25;
-    const flick = 0.8 + 0.2 * Math.sin(t * (0.6 + seed * 0.17) + seed * 2);
-    const glowA = clamp01((0.35 + 0.65 * breath) * flick * heat);
-    ctx.globalCompositeOperation = "source-over";
-    ctx.drawImage(coal(seed, false), x - s / 2, y - s / 2, s, s);
-    ctx.globalCompositeOperation = "lighter";
-    const mask = coal(seed, true);
-    ctx.globalAlpha = glowA;
-    ctx.drawImage(tint(mask, `cgA|${seed}|${hk}`, hsla(hue, 95, 48, 1)), x - s * 0.54, y - s * 0.54, s * 1.08, s * 1.08);
-    ctx.globalAlpha = glowA * glowA * (0.9 - 0.3 * cool);
-    ctx.drawImage(tint(mask, `cgB|${seed}|${hk}`, hsla(hue + 30, 100, 72, 1)), x - s / 2, y - s / 2, s, s);
-    ctx.globalAlpha = 1;
+  const tongue = (spr: HTMLCanvasElement, x: number, y: number, ww: number, hh: number, sk: number, a: number) => {
+    if (a <= 0.01 || hh < 1) return;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.transform(1, 0, -sk, 1, 0, 0);
+    ctx.globalAlpha = Math.min(1, a);
+    ctx.drawImage(spr, -ww / 2, -hh, ww, hh);
+    ctx.restore();
+  };
+  const NB = 9;
+  for (let i = 0; i < NB; i++) {
+    const p = (i / (NB - 1)) * 2 - 1 + (rand(i + 950) - 0.5) * 0.15;
+    const vis = 1 - smooth(0.15 + fs * 0.9, 0.4 + fs * 0.9, Math.abs(p));
+    if (vis <= 0.01) continue;
+    const n1 = vnoise(t * 2.6 + i * 11.3, i, 71);
+    const hh = H0 * (1 - 0.6 * p * p) * (0.45 + 0.7 * n1) * (0.85 + 0.3 * rand(i + 960));
+    const ww = m * 0.17 * (0.5 + 0.5 * fs) * (0.8 + 0.4 * rand(i + 970)) * (0.85 + 0.25 * n1);
+    const sk = (vnoise(t * 1.1 + i * 7.7, 2, 72) - 0.5) * 0.6 + wind;
+    const x = cx + p * spread * 0.5;
+    const ph = t * 5 + rand(i + 980) * 4;
+    const k0 = Math.floor(ph);
+    const fr = ph - k0;
+    const a = 0.68 * vis;
+    const mix = smooth(0.55, 1, fr); // troca de forma só no fim de cada ciclo (menos desenhos)
+    tongue(fl[(k0 + i) % 4], x, baseY, ww, hh, sk, a * (1 - mix));
+    tongue(fl[(k0 + i + 1) % 4], x, baseY, ww, hh, sk, a * mix);
+  }
+  // Núcleo largo no meio (a parte mais alta e amarela da fogueira).
+  {
+    const n0 = vnoise(t * 2.1, 9.5, 74);
+    const ph = t * 4;
+    const k0 = Math.floor(ph);
+    const mix = smooth(0.55, 1, ph - k0);
+    const hh = H0 * (0.85 + 0.3 * n0);
+    const ww = m * 0.2 * (0.45 + 0.55 * fs);
+    const sk = (n0 - 0.5) * 0.4 + wind;
+    tongue(fl[k0 % 4], cx, baseY, ww, hh, sk, 0.55 * (1 - mix));
+    tongue(fl[(k0 + 1) % 4], cx, baseY, ww, hh, sk, 0.55 * mix);
+  }
+  const NL = Math.round(lerp(10, 3, calm));
+  for (let j = 0; j < NL; j++) {
+    const P = 0.5 + 0.4 * rand(j + 990);
+    const lp = t / P + rand(j + 991);
+    const cyc = Math.floor(lp);
+    const life = lp - cyc;
+    const px = (hash(cyc, j, 95) - 0.5) * 1.5;
+    const sk = (hash(cyc, j, 96) - 0.5) * 0.5 + wind;
+    const y = baseY - H0 * (0.3 + 0.25 * (1 - px * px)) - life * H0 * 0.4;
+    const x = cx + px * spread * 0.4 + sk * (baseY - y) * 0.5;
+    const hh = H0 * 0.26 * (1 - 0.5 * life) * (0.7 + 0.6 * hash(cyc, j, 97));
+    tongue(fl[4 + ((j + cyc) % 2)], x, y + hh * 0.5, hh * 0.34, hh, sk, Math.sin(Math.PI * life) * 0.4 * (1 - 0.5 * life));
   }
 
-  // Faíscas: riscos rápidos (rastro de movimento) subindo e oscilando.
-  const speed = lerp(1.0, 0.45, cool);
-  const count = Math.round(lerp(46, 26, cool));
+  // Toras e pedras da frente (o fogo fica atrás delas), com luz nas bordas e brasa.
+  ctx.globalCompositeOperation = "source-over";
+  ctx.globalAlpha = 1;
+  blit(ctx, L.frontC, rx0, fy0, rw, fh);
+  ctx.globalCompositeOperation = "lighter";
+  ctx.globalAlpha = I;
+  blit(ctx, L.frontW, rx0, fy0, rw, fh);
+  ctx.globalAlpha = GL;
+  blit(ctx, L.frontG, rx0, fy0, rw, fh);
+  ctx.globalAlpha = 1;
+  // Chaminhas lambendo as toras da frente.
+  for (let j = 0; j < 4; j++) {
+    const ph = t * (1.6 + j * 0.3) + j * 1.7;
+    const n = vnoise(ph, j, 98);
+    const hh = m * 0.13 * (0.35 + 0.65 * fs) * (0.5 + 0.7 * n) * (0.85 + 0.25 * breath);
+    const x = cx + (j - 1.5) * m * 0.055;
+    tongue(fl[(j + Math.floor(t * 4)) % 4], x, fy - m * (0.03 + 0.025 * (j % 2)), hh * 0.5, hh, wind + (n - 0.5) * 0.4, 0.45 * (0.25 + 0.75 * fs) * (0.4 + 0.6 * n));
+  }
+
+  // Faíscas: sobem rodopiando, esfriam de amarelo para vermelho e se apagam.
+  const ns = Math.round(lerp(34, 8, calm));
+  const top = h * 0.1;
   ctx.lineCap = "round";
-  for (let i = 0; i < count; i++) {
-    const life = (t * speed * (0.12 + rand(i) * 0.1) + rand(i + 1)) % 1;
-    const x0 = cx + (rand(i + 2) - 0.5) * m * 0.55;
-    const pos = (L: number): [number, number] => [
-      x0 + Math.sin(t * 0.8 + i) * 34 * L + Math.sin(L * 9 + i) * 22 * (1 - 0.6 * cool) * L,
-      by - m * 0.04 - L * (by - h * 0.12) * (0.55 + 0.45 * rand(i + 5)),
-    ];
-    const [x, y] = pos(life);
-    const [tx, ty] = pos(Math.max(0, life - 0.006 * (0.6 + speed)));
-    const fade = (1 - life) * (0.6 + 0.4 * Math.sin(t * 6 * (1 - cool) + i * 3)) * smooth(0, 0.05, life);
-    const size = (0.8 + rand(i + 3) * 1.6) * (1 - life * 0.5);
-    ctx.strokeStyle = hsla(hue + 20 + rand(i + 4) * 20, 100, 72, fade);
-    ctx.lineWidth = size;
-    ctx.beginPath();
-    ctx.moveTo(tx, ty);
-    ctx.lineTo(x, y);
-    ctx.stroke();
-    light(ctx, glowSprite(hue + 15, 70), x, y, size * 5, fade * 0.45);
+  const sp = (life: number, i: number, hx: number, rise: number, out: number[]) => {
+    out[0] = cx + (hx - 0.5) * m * 0.28 * (0.5 + 0.5 * fs) + Math.sin(life * 6 + i + firePh * 0.4) * m * 0.05 * life + wind * life * life * m * 0.5;
+    out[1] = baseY - m * 0.06 - life * rise;
+  };
+  // Agrupadas por cor (4) e força (3): poucos traços por quadro.
+  const p0 = [0, 0];
+  const p1 = [0, 0];
+  const paths: Path2D[] = [];
+  for (let k = 0; k < 12; k++) paths.push(new Path2D());
+  for (let i = 0; i < ns; i++) {
+    const lp = firePh * (0.16 + 0.16 * rand(i * 7 + 901)) + rand(i * 7 + 902);
+    const cyc = Math.floor(lp);
+    const life = lp - cyc;
+    const hx = hash(cyc, i, 93);
+    const rise = (baseY - top) * (0.3 + 0.7 * hash(cyc, i, 94)) * (0.55 + 0.45 * fs);
+    sp(life, i, hx, rise, p1);
+    sp(Math.max(0, life - 0.018), i, hx, rise, p0);
+    const a = smooth(0, 0.05, life) * Math.pow(1 - life, 1.3) * (0.6 + 0.4 * Math.sin(t * 11 + i * 3));
+    if (a < 0.03) continue;
+    const c = Math.min(3, Math.floor(life * 4));
+    const b = a > 0.5 ? 2 : a > 0.22 ? 1 : 0;
+    const path = paths[c * 3 + b];
+    path.moveTo(p0[0], p0[1]);
+    path.lineTo(p1[0], p1[1]);
+    ctx.globalAlpha = a * 0.45;
+    ctx.drawImage(glowSprite(SPARK_HUE[c], 62, 100), p1[0] - 8, p1[1] - 8, 16, 16);
+  }
+  for (let k = 0; k < 12; k++) {
+    const c = Math.floor(k / 3);
+    ctx.globalAlpha = [0.18, 0.4, 0.75][k % 3];
+    ctx.strokeStyle = SPARK_COL[c];
+    ctx.lineWidth = 1.4 - c * 0.2;
+    ctx.stroke(paths[k]);
+  }
+  ctx.globalAlpha = 1;
+  // Duas brasas grandes fora de foco, perto da câmera (profundidade).
+  for (let i = 0; i < 2; i++) {
+    const lp = firePh * 0.05 + i * 0.5;
+    const life = lp - Math.floor(lp);
+    const x = cx + (i ? 1 : -1) * m * (0.25 + 0.2 * life) + Math.sin(life * 5 + i) * m * 0.05;
+    const y = fy + m * 0.05 - life * h * 0.5;
+    light(ctx, glowSprite(26, 55, 100), x, y, m * 0.035, Math.sin(Math.PI * life) * 0.12 * (0.5 + 0.5 * fs));
   }
   ctx.globalCompositeOperation = "source-over";
-  textShade(f, 0.35, 0.3);
+  ctx.globalAlpha = 1;
 }
 
 // =====================================================================
