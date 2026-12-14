@@ -118,7 +118,7 @@ function PulseRun({ config, again, gift = false }: { config: StateConfig; again:
   if (stage === "checkin") {
     return (
       <FocusShell title={config.label}>
-        <CheckinDone onCheckin={(checkin) => zigui.update({ checkin })} again={again} note={config.note} onShare={share} />
+        <CheckinDone onCheckin={(checkin) => zigui.update({ checkin })} again={again} note={config.note} onShare={share} gift={gift} />
       </FocusShell>
     );
   }

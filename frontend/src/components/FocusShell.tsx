@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
+import DownloadButton from "./DownloadButton";
 
 /** Moldura das telas de foco (sem topo/menu): só um "×" discreto para sair. */
 export default function FocusShell({ title, children, onExit, onShare, immersive = false, background }: {
@@ -19,6 +20,7 @@ export default function FocusShell({ title, children, onExit, onShare, immersive
       <header className="focus__top">
         <span className="focus__title">{title}</span>
         <div className="focus__actions">
+          <DownloadButton compact />
           {onShare && (
             <button className="focus__share" onClick={onShare} aria-label="Enviar este ZIGUI para alguém">
               <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
