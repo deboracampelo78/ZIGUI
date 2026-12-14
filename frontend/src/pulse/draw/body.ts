@@ -307,46 +307,50 @@ function raysMask() {
   });
 }
 
-/** Bom dia — Nascer do sol: o sol nasce atrás das montanhas e o céu passa da madrugada ao dourado. */
+/**
+ * Bom dia — Nascer do sol: o sol nasce devagar atrás das montanhas e fica baixo; o céu passa da
+ * madrugada a tons pastel (pêssego, rosa, lilás, dourado claro). Luz suave, sem nada estourado.
+ */
 export function sunrise(f: Frame) {
   const { ctx, w, h, t, breath, hue, progress } = f;
-  const r = ease(progress * 1.15);
+  const r = ease(progress * 1.1) * 0.85;
   const mn = Math.min(w, h);
   const sunX = w * 0.5;
-  const sunY = lerp(h * 0.7, h * 0.34, r);
-  const sr = mn * 0.065;
+  const sunY = lerp(h * 0.66, h * 0.47, r);
+  const sr = mn * 0.055;
   const hH = hueNear(300, hue); // matiz escolhido, alcançado pelo lado rosa (nunca pelo verde)
   const pink = hueNear(280, hue - 25);
 
   // 1) Céu em várias faixas (da noite azul ao horizonte dourado).
   const g = ctx.createLinearGradient(0, 0, 0, h * 0.78);
-  g.addColorStop(0, hsla(lerp(238, 214, r), 48, lerp(4, 19, r), 1));
-  g.addColorStop(0.28, hsla(lerp(252, 220, r), 40, lerp(8, 31, r), 1));
-  g.addColorStop(0.52, hsla(lerp(280, pink, r), lerp(36, 52, r), lerp(14, 48, r), 1));
-  g.addColorStop(0.74, hsla(lerp(lerp(300, hH, 0.6), hH, r), lerp(58, 85, r), lerp(27, 63, r), 1));
-  g.addColorStop(1, hsla(hH + 8, 92, lerp(42, 78, r), 1));
+  const peach = hueNear(hH, 28);
+  g.addColorStop(0, hsla(lerp(238, 226, r), 34, lerp(4, 11, r), 1));
+  g.addColorStop(0.28, hsla(lerp(252, 240, r), 26, lerp(8, 19, r), 1));
+  g.addColorStop(0.52, hsla(lerp(275, lerp(pink, 270, 0.4), r), lerp(24, 30, r), lerp(13, 34, r), 1));
+  g.addColorStop(0.74, hsla(lerp(lerp(300, hH, 0.6), lerp(hH, peach, 0.35), r), lerp(32, 42, r), lerp(22, 47, r), 1));
+  g.addColorStop(1, hsla(lerp(hH + 8, lerp(hH, peach, 0.7), r), lerp(40, 50, r), lerp(32, 58, r), 1));
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, w, h);
 
   // Clarão do horizonte (a luz chega antes do sol).
   ctx.globalCompositeOperation = "lighter";
-  blit(ctx, soft(hH + 5, 90, 55), sunX, Math.max(sunY, h * 0.6), w * 1.05 * (1 + 0.06 * breath), h * 0.2 * (1 + 0.1 * breath),
-    (0.2 + 0.14 * breath) * (0.55 + 0.45 * r));
+  blit(ctx, soft(hH + 10, 45, 50), sunX, Math.max(sunY, h * 0.6), w * 1.05 * (1 + 0.04 * breath), h * 0.2 * (1 + 0.06 * breath),
+    (0.1 + 0.05 * breath) * (0.55 + 0.45 * r));
   ctx.globalCompositeOperation = "source-over";
   stars({ ...f, hue: 210 }, 60, h * 0.5, 0.7 * (1 - r) * (1 - r));
 
   // 2) Nuvens finas, iluminadas por baixo pelo sol (borda inferior dourada).
   const strat = stratusMask();
   const under = stratusUnder();
-  const cloudBody = hsla(lerp(262, hueNear(262, hue + 330), r), 26, lerp(12, 44, r), 1);
-  const cloudLit = hsla(lerp(hueNear(hH, pink + 10), hH + 8, r), 90, lerp(55, 80, r), 1);
+  const cloudBody = hsla(lerp(262, hueNear(262, hue + 330), r), 20, lerp(11, 30, r), 1);
+  const cloudLit = hsla(lerp(hueNear(hH, pink + 10), lerp(hH, peach, 0.5) + 8, r), 50, lerp(42, 64, r), 1);
   const bands: [number, number, number, number][] = [[0.13, 0.15, 1.5, 3], [0.27, 0.1, 1.25, 5], [0.4, 0.065, 1.05, 8]];
   for (const [by, bh, tw, sp] of bands) {
     const y = h * by;
     const hh = h * bh;
     const shift = t * sp + by * 997;
     hTile(ctx, tintNow(strat, cloudBody), shift, y, w * tw, hh, 0.8, w);
-    hTile(ctx, tintNow(under, cloudLit), shift, y, w * tw, hh, (0.25 + 0.6 * r) * (0.8 + 0.2 * breath) * (by > 0.2 ? 1 : 0.75), w);
+    hTile(ctx, tintNow(under, cloudLit), shift, y, w * tw, hh, (0.2 + 0.4 * r) * (0.85 + 0.15 * breath) * (by > 0.2 ? 1 : 0.7), w);
   }
 
   // 3) Feixes de luz saindo do sol (giram bem devagar; acendem ao inspirar).
@@ -355,33 +359,33 @@ export function sunrise(f: Frame) {
   ctx.translate(sunX, sunY);
   ctx.rotate(t * 0.012);
   const L = Math.max(w, h) * 1.05;
-  ctx.globalAlpha = (0.1 + 0.16 * breath) * (0.45 + 0.55 * r);
-  ctx.drawImage(tint("rays", raysMask(), hsla(hH + 12, 95, 78, 1)), -L, -L, L * 2, L * 2);
+  ctx.globalAlpha = (0.035 + 0.035 * breath) * (0.45 + 0.55 * r);
+  ctx.drawImage(tint("rays", raysMask(), hsla(hH + 12, 60, 72, 1)), -L, -L, L * 2, L * 2);
   ctx.restore();
   ctx.globalAlpha = 1;
 
   // 4) Sol: coroa larga, halo e disco com borda mais quente (como na foto).
   const sunHue = hH + lerp(-6, 14, r);
-  blit(ctx, soft(sunHue + 5, 95, 60), sunX, sunY, sr * (13 + 3 * breath), sr * (13 + 3 * breath), (0.22 + 0.14 * breath) * (0.6 + 0.4 * r));
-  blit(ctx, soft(sunHue + 10, 100, 70), sunX, sunY, sr * (4.2 + 1.4 * breath), sr * (4.2 + 1.4 * breath), 0.62 + 0.25 * breath);
+  blit(ctx, soft(sunHue + 5, 55, 55), sunX, sunY, sr * (11 + 1.5 * breath), sr * (11 + 1.5 * breath), (0.12 + 0.05 * breath) * (0.6 + 0.4 * r));
+  blit(ctx, soft(sunHue + 10, 60, 62), sunX, sunY, sr * (3.4 + 0.5 * breath), sr * (3.4 + 0.5 * breath), 0.3 + 0.08 * breath);
   ctx.globalCompositeOperation = "source-over";
   const sR = sr * (1 + 0.04 * breath);
   const dg = ctx.createRadialGradient(sunX - sR * 0.12, sunY - sR * 0.12, 0, sunX, sunY, sR);
-  dg.addColorStop(0, hsla(sunHue + 20, 100, 97, 1));
-  dg.addColorStop(0.65, hsla(sunHue + 14, 100, lerp(82, 91, r), 1));
-  dg.addColorStop(1, hsla(sunHue + 4, 95, lerp(64, 80, r), 1));
+  dg.addColorStop(0, hsla(sunHue + 22, 75, 84, 1));
+  dg.addColorStop(0.7, hsla(sunHue + 14, 70, lerp(70, 77, r), 1));
+  dg.addColorStop(1, hsla(sunHue + 4, 60, lerp(58, 66, r), 0.9));
   ctx.fillStyle = dg;
   ctx.beginPath();
   ctx.arc(sunX, sunY, sR, 0, TAU);
   ctx.fill();
   // Risco horizontal de lente.
   ctx.globalCompositeOperation = "lighter";
-  blit(ctx, soft(sunHue + 15, 90, 72), sunX, sunY, sr * 9, sr * 0.2, 0.22 + 0.14 * breath);
+  blit(ctx, soft(sunHue + 15, 50, 66), sunX, sunY, sr * 7, sr * 0.18, 0.06 + 0.04 * breath);
   ctx.globalCompositeOperation = "source-over";
 
   // 5) Montanhas em camadas: as de longe somem no ar (mais claras e da cor do céu).
-  const haze = [lerp(292, hH, r), lerp(34, 55, r), lerp(22, 57, r)];
-  const dark = [lerp(255, hueNear(255, hue + 320), r * 0.7), lerp(24, 32, r), lerp(4, 11, r)];
+  const haze = [lerp(292, lerp(hH, 275, 0.3), r), lerp(24, 30, r), lerp(20, 42, r)];
+  const dark = [lerp(255, hueNear(255, hue + 320), r * 0.7), lerp(20, 24, r), lerp(4, 9, r)];
   const mist = mistMask();
   SUN_RIDGES.forEach((R, i) => {
     const k = SUN_HAZE[i];
@@ -399,25 +403,25 @@ export function sunrise(f: Frame) {
     if (i === 4) ctx.fill(forestPath(w, h, R, 9, 0.05, 0.11, 90));
     // Contraluz: crista acesa perto do sol.
     if (i < 4) {
-      const a = (0.55 - i * 0.12) * (0.7 + 0.3 * breath) * (1 - 0.35 * r);
+      const a = (0.3 - i * 0.06) * (0.8 + 0.2 * breath) * (1 - 0.35 * r);
       const lg = ctx.createLinearGradient(sunX - w * 0.6, 0, sunX + w * 0.6, 0);
-      lg.addColorStop(0, hsla(sunHue + 15, 100, 80, 0));
-      lg.addColorStop(0.5, hsla(sunHue + 15, 100, 80, a));
-      lg.addColorStop(1, hsla(sunHue + 15, 100, 80, 0));
+      lg.addColorStop(0, hsla(sunHue + 15, 60, 74, 0));
+      lg.addColorStop(0.5, hsla(sunHue + 15, 60, 74, a));
+      lg.addColorStop(1, hsla(sunHue + 15, 60, 74, 0));
       ctx.strokeStyle = lg;
       ctx.lineWidth = 1.4;
       ctx.stroke(path);
       // Névoa da manhã deitada no vale, deslizando (as de perto mais rápido = paralaxe).
-      hTile(ctx, tintNow(mist, hsla(haze[0], haze[1] * 0.8, Math.min(86, haze[2] + 10), 1)),
-        t * (3 + i * 3) + i * 211, h * R.base - h * 0.04 - breath * h * 0.004, w * 1.6, h * 0.075, (0.42 - i * 0.07) * (0.85 + 0.15 * breath), w);
+      hTile(ctx, tintNow(mist, hsla(haze[0], haze[1] * 0.8, Math.min(70, haze[2] + 8), 1)),
+        t * (2 + i * 2) + i * 211, h * R.base - h * 0.045 - breath * h * 0.003, w * 1.7, h * 0.09, (0.55 - i * 0.08) * (0.85 + 0.15 * breath), w);
     }
   });
 
   // 6) A luz do sol "vaza" um pouco por cima das cristas.
   ctx.globalCompositeOperation = "lighter";
-  blit(ctx, soft(sunHue + 10, 95, 65), sunX, Math.min(sunY, h * 0.56), sr * 5, sr * 3.2, 0.16 + 0.1 * breath);
+  blit(ctx, soft(sunHue + 10, 55, 60), sunX, Math.min(sunY, h * 0.56), sr * 5, sr * 3.2, 0.07 + 0.04 * breath);
   ctx.globalCompositeOperation = "source-over";
-  vignette(f, 0.3);
+  vignette(f, 0.42);
 }
 
 // ===================== Cansaço — Recarga =====================
@@ -692,161 +696,370 @@ export function recharge(f: Frame) {
   vignette(f, 0.35);
 }
 
-// ===================== Dor de cabeça — Névoa e buraco negro =====================
+// ===================== Dor de cabeça — Campo de lavanda ao anoitecer =====================
 
-/** Disco de acreção visto de frente: anel com estrias que giram (desenhado uma vez). */
-const diskMask = () =>
-  pixelMap("disk", 384, 384, (u, v) => {
-    const x = u * 2 - 1;
-    const y = v * 2 - 1;
-    const r = Math.hypot(x, y);
-    if (r > 1 || r < 0.28) return 0;
-    const th = (Math.atan2(y, x) / TAU + 1) % 1;
-    const n = fbm(th * 28, r * 7, 28, 1e4, 4, 51);
-    const inner = smooth(0.29, 0.36, r);
-    const outer = Math.pow(1 - r, 1.05);
-    const ring = Math.exp(-((r - 0.34) * (r - 0.34)) / 0.0015) * 0.5;
-    return inner * (outer * (0.3 + 1.1 * n) + ring) * 1.3;
+// Geometria do campo (unidades do "mundo": altura dos olhos = 1). Fileiras paralelas ao olhar,
+// fugindo para um ponto no horizonte; cada pé de lavanda é uma moita com dezenas de espigas.
+const LAV_HZ = 0.5; // linha do horizonte (fração da altura)
+const LAV_VPX = 0.5; // ponto de fuga (fração da largura)
+const LAV_ROW = 0.62; // distância entre fileiras
+const LAV_STEP = 0.3; // distância entre pés na fileira
+const LAV_SW = 0.52; // largura do desenho de um pé
+const LAV_SH = 0.4; // altura do desenho de um pé (com espigas)
+const LAV_NEAR = 3.6; // até esta distância os pés balançam (desenhados a cada quadro)
+const LAV_FAR = 26; // daí até o horizonte as fileiras viram faixas
+const LAV_VARS = 5; // variações de pé
+const SPR_W = 320;
+const SPR_H = 250;
+
+/** Matiz da flor: lavanda de verdade, só puxado de leve pela cor escolhida. */
+const lavHue = (hue: number) => 272 + 0.15 * (hueNear(272, hue) - 272);
+
+/**
+ * Um pé de lavanda (base no meio de baixo): folhagem cinza-esverdeada escura, hastes em leque
+ * e espigas feitas de "andares" de botõezinhos, mais cheios na ponta. `blur` = fora de foco.
+ */
+function lavPlant(hue: number, v: number, blur: boolean) {
+  return memo(`lavp|${hue}|${v}|${blur ? 1 : 0}`, SPR_W, SPR_H, (g, W, H) => {
+    const tmp = blur ? newCanvas(W, H) : null;
+    const c = tmp ? tmp.getContext("2d")! : g;
+    const fh = lavHue(hue);
+    const sd = 1000 + v * 997;
+    // Moita: corpo arredondado de folhinhas cinza-esverdeadas (escuro, quase silhueta).
+    c.lineCap = "round";
+    const mound = c.createRadialGradient(W / 2, H * 0.98, 0, W / 2, H * 0.98, W * 0.42);
+    mound.addColorStop(0, hsla(105, 9, 7, 1));
+    mound.addColorStop(0.8, hsla(110, 10, 11, 0.9));
+    mound.addColorStop(1, hsla(110, 10, 11, 0));
+    c.fillStyle = mound;
+    c.beginPath();
+    c.ellipse(W / 2, H, W * 0.4, H * 0.42, 0, Math.PI, TAU);
+    c.fill();
+    for (let i = 0; i < 160; i++) {
+      const a = (rand(sd + i) - 0.5) * 2;
+      const bx = W / 2 + a * W * 0.36;
+      const top = H - H * 0.36 * Math.sqrt(Math.max(0, 1 - a * a));
+      const by = lerp(H, top, Math.sqrt(rand(sd + i + 300)));
+      const ang = a * 0.9 + (rand(sd + i + 600) - 0.5) * 1.2;
+      const len = H * (0.05 + 0.08 * rand(sd + i + 700));
+      c.strokeStyle = hsla(95 + rand(sd + i + 900) * 35, 10, 9 + 9 * rand(sd + i + 1200), 1);
+      c.lineWidth = 1.2 + rand(sd + i + 1500) * 1.2;
+      c.beginPath();
+      c.moveTo(bx, by);
+      c.lineTo(bx + Math.sin(ang) * len, by - Math.cos(ang) * len);
+      c.stroke();
+    }
+    // Hastes com espigas, das de trás (mais escuras) para as da frente.
+    const n = 150;
+    const ids: number[] = [];
+    for (let i = 0; i < n; i++) ids.push(i);
+    ids.sort((a, b) => rand(sd + a + 2000) - rand(sd + b + 2000));
+    for (const i of ids) {
+      const d = rand(sd + i + 2000); // 0 = fundo da moita, 1 = frente
+      const a = rand(sd + i + 2100) * 2 - 1;
+      const bx = W / 2 + a * W * 0.26 + (rand(sd + i + 2200) - 0.5) * W * 0.1;
+      const by = H - H * 0.2 * Math.sqrt(Math.max(0, 1 - a * a)) * rand(sd + i + 2250);
+      const tx = W / 2 + a * W * 0.45 * (0.8 + 0.2 * rand(sd + i + 2300)) + (rand(sd + i + 2350) - 0.5) * W * 0.06;
+      const dome = Math.sqrt(Math.max(0, 1 - a * a * 0.9));
+      // As da frente ficam mais baixas (a moita é redonda e vista um pouco de cima).
+      const ty = H - H * (0.42 + 0.54 * dome) * (1 - 0.22 * d * rand(sd + i + 2400)) * (0.9 + 0.1 * rand(sd + i + 2450));
+      const cx = lerp(bx, tx, 0.3) + (rand(sd + i + 2500) - 0.5) * W * 0.05;
+      const cy = lerp(by, ty, 0.55);
+      const lf = 0.3 + 0.7 * d;
+      c.strokeStyle = hsla(100, 10, 10 + 9 * lf, 1);
+      c.lineWidth = 1.2;
+      c.beginPath();
+      c.moveTo(bx, by);
+      c.quadraticCurveTo(cx, cy, tx, ty);
+      c.stroke();
+      // Espiga: ~9 andares de botões, com espaços embaixo e cheia na ponta.
+      const M = 9;
+      const hj = fh + (rand(sd + i + 2600) - 0.5) * 18;
+      const sat = 26 + 14 * rand(sd + i + 2700);
+      for (let m = 0; m < M; m++) {
+        const q = m / (M - 1);
+        const u = 0.66 + 0.34 * Math.pow(q, 0.7);
+        const iu = 1 - u;
+        const px = iu * iu * bx + 2 * u * iu * cx + u * u * tx;
+        const py = iu * iu * by + 2 * u * iu * cy + u * u * ty;
+        const r = (2.7 - 1.4 * q) * (0.85 + 0.3 * rand(sd + i * 13 + m));
+        const L = 18 + 21 * lf + 6 * q;
+        c.fillStyle = hsla(hj, sat, L, 1);
+        c.beginPath();
+        c.ellipse(px - r * 0.55, py, r * 0.75, r, -0.3, 0, TAU);
+        c.ellipse(px + r * 0.55, py, r * 0.75, r, 0.3, 0, TAU);
+        c.fill();
+        // Luz fria do céu por cima de cada botão (bem de leve).
+        c.fillStyle = hsla(hj + 8, sat - 6, L + 9, 0.5);
+        c.beginPath();
+        c.ellipse(px - r * 0.2, py - r * 0.45, r * 0.45, r * 0.4, 0, 0, TAU);
+        c.fill();
+      }
+    }
+    if (tmp) {
+      if (typeof g.filter === "string") g.filter = "blur(2.2px)";
+      g.drawImage(tmp, 0, 0);
+      g.filter = "none";
+    }
   });
-/** Anel fininho de luz curvada pela gravidade em volta do buraco. */
-const haloMask = () =>
-  pixelMap("halo", 256, 256, (u, v) => {
-    const x = u * 2 - 1;
-    const y = v * 2 - 1;
-    const r = Math.hypot(x, y);
-    if (r > 1 || r < 0.66) return 0;
-    const th = (Math.atan2(y, x) / TAU + 1) % 1;
-    const n = fbm(th * 20, r * 4, 20, 1e4, 3, 57);
-    return smooth(0.66, 0.7, r) * Math.pow((1 - r) / 0.34, 2) * (0.4 + 0.8 * n);
+}
+
+interface LavPlant {
+  X: number;
+  Z: number;
+  v: number;
+  sc: number;
+  ph: number;
+}
+let lavNear: LavPlant[] | null = null;
+/** Pés perto de nós (que balançam), já ordenados do fundo para a frente. */
+function lavNearPlants() {
+  if (!lavNear) {
+    const out: LavPlant[] = [];
+    for (let i = -6; i < 6; i++) {
+      for (let j = 0; ; j++) {
+        const Z = 0.62 + j * LAV_STEP + (rand(i * 31 + j) - 0.5) * 0.08;
+        if (Z > LAV_NEAR) break;
+        out.push({
+          X: (i + 0.5) * LAV_ROW + (rand(i * 31 + j + 7) - 0.5) * 0.05,
+          Z,
+          v: Math.floor(rand(i * 31 + j + 11) * LAV_VARS),
+          sc: 0.88 + 0.24 * rand(i * 31 + j + 13),
+          ph: rand(i * 31 + j + 17) * TAU,
+        });
+      }
+    }
+    out.sort((a, b) => b.Z - a.Z);
+    lavNear = out;
+  }
+  return lavNear;
+}
+
+const LAV_HILLS: Ridge[] = [
+  { base: LAV_HZ - 0.004, amp: 0.05, seed: 141, freq: 1.3, sharp: 0.15 },
+  { base: LAV_HZ + 0.002, amp: 0.026, seed: 149, freq: 1.7, sharp: 0.1 },
+];
+const lavTexMask = () =>
+  pixelMap("lavTex", 256, 64, (u, v) => smooth(0.35, 0.75, fbm(u * 64, v * 16, 64, 16, 3, 151)));
+
+/** Árvore solitária em silhueta (copa feita de muitas bolinhas). */
+function loneTree(g: Ctx, x: number, y: number, s: number, color: string) {
+  g.fillStyle = color;
+  g.fillRect(x - s * 0.05, y - s * 0.62, s * 0.1, s * 0.64);
+  g.beginPath();
+  for (let i = 0; i < 70; i++) {
+    const a = rand(i + 1700) * TAU;
+    const rr = Math.sqrt(rand(i + 1701));
+    const px = x + Math.cos(a) * rr * s * 0.62;
+    const py = y - s * 0.95 + Math.sin(a) * rr * s * 0.4;
+    const r = s * (0.07 + 0.09 * rand(i + 1702));
+    g.moveTo(px + r, py);
+    g.arc(px, py, r, 0, TAU);
+  }
+  g.fill();
+}
+
+/** Paisagem parada: céu do anoitecer, nuvens, colinas, árvore, casinha e o campo ao longe. */
+function lavenderStatic(w: number, h: number, hue: number, s: number) {
+  return memo(`lav|${w}|${h}|${hue}|${s}`, w * s, h * s, (g) => {
+    g.scale(s, s);
+    const yH = h * LAV_HZ;
+    const G = h - yH;
+    const vpX = w * LAV_VPX;
+    const fh = lavHue(hue);
+    const glowH = hue + 55; // brilho que sobra do pôr do sol (malva/rosado/azulado conforme a cor)
+    // Céu.
+    const sk = g.createLinearGradient(0, 0, 0, yH);
+    sk.addColorStop(0, hsla(hue + 20, 32, 6, 1));
+    sk.addColorStop(0.35, hsla(hue + 12, 26, 11, 1));
+    sk.addColorStop(0.62, hsla(hue + 28, 22, 17, 1));
+    sk.addColorStop(0.88, hsla(glowH - 8, 26, 25, 1));
+    sk.addColorStop(1, hsla(glowH + 8, 30, 31, 1));
+    g.fillStyle = sk;
+    g.fillRect(0, 0, w, yH + 2);
+    g.globalAlpha = 0.45;
+    g.drawImage(soft(glowH + 15, 35, 42), w * 0.28 - w * 0.9, yH - h * 0.15, w * 1.8, h * 0.28);
+    g.globalAlpha = 1;
+    // Nuvens finas e macias, com a barriga levemente iluminada.
+    const body = tint(`lavCb|${hue}`, stratusMask(), hsla(hue + 18, 18, 13, 1));
+    const lit = tint(`lavCl|${hue}`, stratusUnder(), hsla(glowH + 5, 26, 32, 1));
+    for (const [by, bh, al, sh] of [[0.07, 0.12, 0.25, 40], [0.2, 0.1, 0.4, 210], [0.31, 0.08, 0.5, 380], [0.39, 0.06, 0.45, 90]] as const) {
+      hTile(g, body, sh, h * by, w * 1.5, h * bh, al, w);
+      hTile(g, lit, sh, h * by, w * 1.5, h * bh, al * (0.35 + 1.3 * by), w);
+    }
+    // Colinas ao longe (somem no ar) com a árvore e a casinha.
+    const hz0 = hsla(glowH - 10, 16, 21, 1);
+    g.fillStyle = hz0;
+    g.fill(rangePath(w, h, LAV_HILLS[0]));
+    hTile(g, tint(`lavM0|${hue}`, mistMask(), hsla(glowH, 20, 27, 1)), 120, yH - h * 0.03, w * 1.6, h * 0.04, 0.45, w);
+    g.fillStyle = hsla(glowH - 25, 16, 15, 1);
+    g.fill(rangePath(w, h, LAV_HILLS[1]));
+    const treeX = w * 0.7;
+    loneTree(g, treeX, ridgeY(w, h, LAV_HILLS[1], treeX) + 1, h * 0.032, hsla(hue + 25, 18, 10, 1));
+    const hx = w * 0.2;
+    const hy = ridgeY(w, h, LAV_HILLS[1], hx) + 1;
+    const hs = h * 0.012;
+    g.fillStyle = hsla(hue + 25, 16, 12, 1);
+    g.beginPath();
+    g.moveTo(hx - hs * 1.3, hy);
+    g.lineTo(hx - hs * 1.3, hy - hs * 0.9);
+    g.lineTo(hx - hs * 0.2, hy - hs * 1.6);
+    g.lineTo(hx + hs * 0.9, hy - hs * 0.9);
+    g.lineTo(hx + hs * 2.2, hy - hs * 0.9);
+    g.lineTo(hx + hs * 2.2, hy);
+    g.closePath();
+    g.fill();
+    g.fillStyle = hsla(38, 45, 40, 0.55); // janelinha acesa, bem fraquinha
+    g.fillRect(hx + hs * 1.2, hy - hs * 0.6, hs * 0.35, hs * 0.3);
+
+    // Chão: perto = terra escura; longe = as fileiras se misturam num tapete lilás.
+    const yF = yH + G / LAV_FAR;
+    const gr = g.createLinearGradient(0, yH, 0, h);
+    gr.addColorStop(0, hsla(lerp(fh, glowH, 0.5), 20, 24, 1));
+    gr.addColorStop((yF - yH) / G, hsla(fh, 22, 19, 1));
+    gr.addColorStop(0.22, hsla(fh - 30, 12, 10, 1));
+    gr.addColorStop(1, hsla(30, 10, 6, 1));
+    g.fillStyle = gr;
+    g.fillRect(0, yH, w, G);
+    // Fileiras distantes: faixas lilases convergindo para o ponto de fuga.
+    const rowG = g.createLinearGradient(0, yH, 0, yF);
+    rowG.addColorStop(0, hsla(lerp(fh, glowH, 0.4), 22, 25, 1));
+    rowG.addColorStop(1, hsla(fh, 30, 27, 1));
+    g.fillStyle = rowG;
+    g.beginPath();
+    for (let i = -30; i < 30; i++) {
+      const X = (i + 0.5) * LAV_ROW;
+      const x0 = vpX + (G * (X - 0.27)) / LAV_FAR;
+      const x1 = vpX + (G * (X + 0.27)) / LAV_FAR;
+      g.moveTo(x0, yF + 0.5);
+      g.lineTo(x1, yF + 0.5);
+      g.lineTo(vpX + (X + 0.27) * 0.08, yH);
+      g.lineTo(vpX + (X - 0.27) * 0.08, yH);
+      g.closePath();
+    }
+    g.fill();
+    hTile(g, tint(`lavTx|${hue}`, lavTexMask(), hsla(fh - 10, 25, 10, 1)), 0, yH, w * 0.7, yF - yH, 0.35, w);
+    // Pés a meia distância (parados; daqui o vento quase não se vê).
+    const plants: LavPlant[] = [];
+    for (let i = -40; i < 40; i++) {
+      const X = (i + 0.5) * LAV_ROW;
+      for (let j = 0; ; j++) {
+        const Z = LAV_NEAR + j * LAV_STEP + (rand(i * 53 + j + 900) - 0.5) * 0.1;
+        if (Z > LAV_FAR + 0.5) break;
+        const x = vpX + (G * X) / Z;
+        if (Math.abs(x - vpX) > w * 0.5 + (G * LAV_SW) / Z) continue;
+        plants.push({ X, Z, v: Math.floor(rand(i * 53 + j + 901) * LAV_VARS), sc: 0.88 + 0.24 * rand(i * 53 + j + 902), ph: 0 });
+      }
+    }
+    plants.sort((a, b) => b.Z - a.Z);
+    for (const p of plants) {
+      const k = G / p.Z;
+      const wd = k * LAV_SW * p.sc;
+      const ht = k * LAV_SH * p.sc;
+      g.drawImage(lavPlant(hue, p.v, false), vpX + k * p.X - wd / 2, yH + k - ht, wd, ht);
+    }
+    // Ar entre nós e o longe: o campo distante clareia e azula (perspectiva aérea).
+    const yN = yH + G / 7;
+    const hz = g.createLinearGradient(0, yH, 0, yN);
+    hz.addColorStop(0, hsla(glowH - 5, 22, 26, 0.75));
+    hz.addColorStop(0.35, hsla(glowH - 5, 22, 24, 0.35));
+    hz.addColorStop(1, hsla(glowH - 5, 22, 22, 0));
+    g.fillStyle = hz;
+    g.fillRect(0, yH - 1, w, yN - yH + 1);
+    hTile(g, tint(`lavM1|${hue}`, mistMask(), hsla(glowH - 5, 20, 30, 1)), 300, yH - h * 0.018, w * 1.4, h * 0.045, 0.5, w);
   });
-const smokeMask = () =>
-  pixelMap("smoke", 256, 256, (u, v) => {
-    const n = fbm(u * 4, v * 4, 4, 4, 5, 41);
-    const cx = u - 0.5;
-    const cy = v - 0.5;
-    const edge = 1 - smooth(0.36, 0.5, Math.hypot(cx, cy));
-    return smooth(0.22, 0.7, n) * edge;
+}
+
+/** Sombra suave embaixo (para o texto branco ler bem), feita uma vez. */
+const lavShade = () =>
+  memo("lavShade", 4, 256, (g, W, H) => {
+    const gr = g.createLinearGradient(0, 0, 0, H);
+    gr.addColorStop(0, "rgba(0,0,0,0)");
+    gr.addColorStop(0.45, "rgba(0,0,0,0.38)");
+    gr.addColorStop(1, "rgba(0,0,0,0.55)");
+    g.fillStyle = gr;
+    g.fillRect(0, 0, W, H);
   });
 
 /**
- * Dor de cabeça — Névoa com buraco negro: tudo escuro e suave; no centro, um buraco negro
- * que vai "sugando" a névoa devagar, como se levasse a dor embora. Sem brilhos piscando.
+ * Dor de cabeça — Campo de lavanda ao anoitecer: fileiras de lavanda fugindo para o horizonte,
+ * colinas na névoa, uma árvore sozinha e as primeiras estrelas. Luz baixa e fria, nada brilha
+ * forte. Uma brisa lenta passa pelo campo (cresce um pouco ao inspirar e acalma ao soltar o ar)
+ * e, com o tempo, a luz vai baixando, como cortinas se fechando.
  */
 export function fog(f: Frame) {
   const { ctx, w, h, t, breath, hue, progress } = f;
-  const cx = w / 2;
-  const cy = h * 0.42;
-  const m = Math.max(w, h);
-  const mn = Math.min(w, h * 0.8);
-  const pull = ease(progress);
+  const s = pxScale(ctx);
+  const hk = Math.round(hue);
+  ctx.drawImage(lavenderStatic(w, h, hk, s), 0, 0, w, h);
+  const yH = h * LAV_HZ;
+  const G = h - yH;
+  const vpX = w * LAV_VPX;
+  const glowH = hue + 55;
+  const dim = ease(progress);
 
-  // Fundo bem escuro, levemente tingido.
-  const bg = ctx.createRadialGradient(cx, cy, 0, cx, cy, m * 0.8);
-  bg.addColorStop(0, hsla(hue, 18, 8, 1));
-  bg.addColorStop(0.5, hsla(hue + 10, 22, 4.5, 1));
-  bg.addColorStop(1, hsla(hue + 20, 25, 2, 1));
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, w, h);
+  // Primeiras estrelas (duas, bem fracas, acendendo devagar).
+  ctx.globalCompositeOperation = "lighter";
+  const star = glowSprite(hue + 30, 80, 25);
+  light(ctx, star, w * 0.74, h * 0.155, 3.2, 0.32 + 0.12 * Math.sin(t * 0.35) + 0.15 * dim);
+  light(ctx, star, w * 0.27, h * 0.235, 2.4, 0.2 + 0.08 * Math.sin(t * 0.27 + 2) + 0.12 * dim);
+  ctx.globalCompositeOperation = "source-over";
 
-  // Céu limpo aparecendo aos poucos, conforme a névoa vai embora (estrelas paradas e fracas).
-  const st = memo(`fogst|${w}|${h}`, w, h, (g) => {
-    for (let i = 0; i < 170; i++) {
-      const b = Math.pow(rand(i + 801), 2.5);
-      g.fillStyle = `rgba(220,225,255,${0.15 + 0.5 * b})`;
-      g.beginPath();
-      g.arc(rand(i + 802) * w, rand(i + 803) * h, 0.4 + b * 0.9, 0, TAU);
-      g.fill();
+  // Névoa baixa deslizando devagar na linha do horizonte.
+  const mist = tint(`lavM2|${hk}`, mistMask(), hsla(glowH - 5, 18, 30, 1));
+  hTile(ctx, mist, t * 2.5, yH - h * 0.03, w * 1.8, h * 0.06, 0.22 + 0.06 * breath + 0.1 * dim, w);
+
+  // Pés de perto: balançam com uma onda de vento que atravessa o campo.
+  const m0 = ctx.getTransform();
+  const a = m0.a;
+  const d = m0.d;
+  const gust = 0.035 + 0.05 * breath;
+  const plants = lavNearPlants();
+  for (const p of plants) {
+    const k = G / p.Z;
+    const x = vpX + k * p.X;
+    const wd = k * LAV_SW * p.sc;
+    if (x + wd / 2 < -4 || x - wd / 2 > w + 4) continue;
+    const ht = k * LAV_SH * p.sc;
+    const y = yH + k;
+    const wave = 0.5 + 0.5 * Math.sin(p.X * 1.4 + p.Z * 0.5 - t * 0.75);
+    const sw = gust * (0.25 + 0.75 * wave * wave) + 0.008 * Math.sin(t * 1.1 + p.ph);
+    const near = p.Z < 1.5;
+    const spr = lavPlant(hk, p.v, near);
+    if (p.Z > 2.2) {
+      ctx.setTransform(a, 0, -sw * a, d, a * x + m0.e, d * y + m0.f);
+      ctx.drawImage(spr, -wd / 2, -ht, wd, ht);
+    } else {
+      // Perto: a base quase não mexe e a ponta curva mais (duas partes).
+      const k1 = sw * 0.3;
+      const k2 = sw * 1.5;
+      const hj = ht * 0.5;
+      ctx.setTransform(a, 0, -k1 * a, d, a * x + m0.e, d * y + m0.f);
+      ctx.drawImage(spr, 0, SPR_H * 0.5, SPR_W, SPR_H * 0.5, -wd / 2, -hj, wd, hj);
+      ctx.setTransform(a, 0, -k2 * a, d, a * (x + k1 * hj - k2 * hj) + m0.e, d * y + m0.f);
+      ctx.drawImage(spr, 0, 0, SPR_W, SPR_H * 0.5 + 2, -wd / 2, -ht, wd, hj + (2 * ht) / SPR_H);
     }
-  });
-  ctx.globalAlpha = 0.15 + 0.45 * pull;
-  ctx.drawImage(st, 0, 0, w, h);
-  ctx.globalAlpha = 1;
-
-  // Névoa: camadas de fumaça girando e encolhendo para o centro (espiral lenta, sem fim).
-  const smoke = tint("smoke", smokeMask(), hsla(hue + 8, 16, 34, 1));
-  ctx.save();
-  ctx.translate(cx, cy);
-  for (let i = 0; i < 4; i++) {
-    const k = (t * 0.022 + i / 4) % 1; // 0 = chegando de longe, 1 = engolida
-    const S = m * 1.25 * Math.pow(2.2, 1 - k);
-    ctx.save();
-    ctx.rotate(i * 1.7 + t * 0.025 + k * 1.4);
-    ctx.scale(1, 0.75);
-    ctx.globalAlpha = Math.sin(Math.PI * k) * 0.8 * (1 - 0.55 * pull);
-    ctx.drawImage(smoke, -S / 2, -S / 2, S, S);
-    ctx.restore();
   }
-  ctx.restore();
-  ctx.globalAlpha = 1;
+  ctx.setTransform(m0);
 
-  const hole = mn * (0.1 + 0.014 * breath) * (1 + 0.25 * pull);
-
-  // Sombra da gravidade: o centro escurece em volta do buraco.
-  const shd = ctx.createRadialGradient(cx, cy, hole, cx, cy, hole * 4.5);
-  shd.addColorStop(0, "rgba(0,0,0,0.85)");
-  shd.addColorStop(0.4, "rgba(0,0,0,0.35)");
-  shd.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.fillStyle = shd;
-  ctx.fillRect(cx - hole * 4.5, cy - hole * 4.5, hole * 9, hole * 9);
-
-  // Poeira de névoa espiralando para dentro (fraquinha, sem piscar).
+  // Pólen flutuando bem devagar, levado pela brisa.
   ctx.globalCompositeOperation = "lighter";
-  for (let i = 0; i < 40; i++) {
-    const life = (t * (0.025 + rand(i) * 0.02) + rand(i + 1)) % 1;
-    const rr = lerp(mn * (0.45 + rand(i + 2) * 0.25), hole * 1.1, life * life);
-    const ang = rand(i + 3) * TAU + life * 5 + t * 0.03;
-    light(ctx, glowSprite(hue + 10, 30, 20), cx + Math.cos(ang) * rr, cy + Math.sin(ang) * rr * 0.4,
-      3 + 4 * (1 - life), 0.22 * Math.sin(life * Math.PI));
+  const pol = glowSprite(fhPollen(hue), 70, 30);
+  for (let i = 0; i < 14; i++) {
+    const depth = 0.3 + 0.7 * rand(i + 1800);
+    const x = ((rand(i + 1801) * (w + 40) + t * (4 + 6 * depth) * (0.8 + 0.4 * breath) + Math.sin(t * 0.3 + i) * 8) % (w + 40)) - 20;
+    const y = h * (0.46 + 0.3 * rand(i + 1802)) + Math.sin(t * 0.21 + i * 1.7) * h * 0.02;
+    light(ctx, pol, x, y, 1.6 + 2.6 * depth, (0.1 + 0.16 * depth) * (0.6 + 0.4 * Math.sin(t * 0.4 + i * 2.3)));
   }
-
-  // Disco de acreção (inclinado, girando devagar) — parte de trás.
-  const disk = tint("disk", diskMask(), hsla(hue + 20, 40, 68, 1));
-  const R = hole / 0.3;
-  const tiltA = -0.16;
-  const dA = (0.7 + 0.2 * breath) * (1 - 0.2 * pull);
-  const drawDisk = (side: number) => {
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(tiltA);
-    ctx.beginPath();
-    ctx.rect(-m, side > 0 ? 0 : -m, 2 * m, m);
-    ctx.clip();
-    ctx.scale(1, 0.22);
-    ctx.rotate(t * 0.05);
-    ctx.globalAlpha = dA;
-    ctx.drawImage(disk, -R, -R, R * 2, R * 2);
-    ctx.restore();
-    ctx.globalAlpha = 1;
-  };
-  drawDisk(-1);
-  // Luz curvada pela gravidade: anel em volta do buraco.
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.rotate(tiltA - t * 0.03);
-  const hr = hole * 1.55;
-  ctx.globalAlpha = (0.55 + 0.15 * breath) * (1 - 0.2 * pull);
-  ctx.drawImage(tint("halo", haloMask(), hsla(hue + 20, 35, 66, 1)), -hr, -hr * 0.93, hr * 2, hr * 1.86);
-  ctx.restore();
-  ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = "source-over";
 
-  // Horizonte de eventos: preto total com borda macia.
-  const core = ctx.createRadialGradient(cx, cy, 0, cx, cy, hole * 1.08);
-  core.addColorStop(0, "rgba(0,0,0,1)");
-  core.addColorStop(0.9, "rgba(0,0,0,1)");
-  core.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.fillStyle = core;
-  ctx.beginPath();
-  ctx.arc(cx, cy, hole * 1.08, 0, TAU);
-  ctx.fill();
-
-  // Parte da frente do disco passa por cima do buraco.
-  ctx.globalCompositeOperation = "lighter";
-  drawDisk(1);
-  ctx.globalCompositeOperation = "source-over";
-
-  vignette(f, 0.6);
+  // Sombra embaixo (texto) e a luz que vai baixando (cortinas fechando).
+  ctx.drawImage(lavShade(), 0, h * 0.62, w, h * 0.38);
+  ctx.fillStyle = `rgba(4,3,10,${0.06 + 0.26 * dim})`;
+  ctx.fillRect(0, 0, w, h);
+  vignette(f, 0.5 + 0.15 * dim);
 }
+const fhPollen = (hue: number) => Math.round((lavHue(hue) + 20) / 10) * 10;
 
 // ===================== Chuva que acalma =====================
 

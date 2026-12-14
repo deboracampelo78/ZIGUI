@@ -28,7 +28,7 @@ const list: Visual[] = [
   { id: "bubble", name: "Bolha", draw: bubble },
   { id: "sunrise", name: "Nascer do sol", draw: sunrise },
   { id: "recharge", name: "Recarga", draw: recharge },
-  { id: "fog", name: "Buraco negro", draw: fog, fx: { bokeh: 0, bloom: 0.6 } },
+  { id: "fog", name: "Lavanda", draw: fog },
   { id: "rain", name: "Chuva", draw: rain },
   { id: "glass", name: "Copo d'água", draw: glass },
   { id: "horizon", name: "Horizonte", draw: horizon, fx: { bokeh: 0.3 } },
