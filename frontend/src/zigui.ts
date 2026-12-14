@@ -238,6 +238,24 @@ export function surprise(last?: ZiguiState | null): StateConfig {
 
 export const swatch = (hue: number) => `hsl(${hue} 75% 62%)`;
 
+/** Duração (s) da troca suave de uma cor para a próxima. */
+const HUE_FADE = 2.5;
+
+/**
+ * Cor do Pulso no instante t: começa na cor principal e passa, sozinha, por todas as
+ * cores da situação ao longo do respiro (cada uma fica um trecho igual do tempo).
+ * Devolve [cor anterior, cor atual, quanto da atual já apareceu (0..1)].
+ */
+export function hueBlend(colors: number[], t: number, total: number): [number, number, number] {
+  if (colors.length < 2 || total <= 0) return [colors[0], colors[0], 1];
+  const seg = total / colors.length;
+  const i = Math.min(colors.length - 1, Math.floor(Math.max(0, t) / seg));
+  if (i === 0) return [colors[0], colors[0], 1];
+  const k = Math.min(1, (t - i * seg) / Math.min(HUE_FADE, seg * 0.5));
+  const m = k * k * (3 - 2 * k); // começa e termina devagar
+  return [colors[i - 1], colors[i], m];
+}
+
 export const CHECKINS: { id: ZiguiCheckin; label: string; reply: string }[] = [
   { id: "lighter", label: "Mais leve", reply: "Que bom. Leve essa calma para a próxima tarefa." },
   { id: "same", label: "Igual", reply: "Tudo bem. Às vezes um segundo ZIGUI ajuda — ou só um copo d’água." },

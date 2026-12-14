@@ -292,13 +292,6 @@ input, textarea { font: inherit; color: var(--text); }
   background: rgba(255, 255, 255, 0.08); color: var(--text); border-color: rgba(255, 255, 255, 0.18);
   backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
 }
-.swatches { display: flex; justify-content: center; gap: 12px; }
-.swatch {
-  width: 30px; height: 30px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.25); cursor: pointer;
-  box-shadow: 0 0 0 0 transparent; transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
-}
-.swatch:hover { transform: scale(1.08); }
-.swatch.is-on { border-color: #fff; box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.16), 0 0 18px currentColor; transform: scale(1.12); }
 
 /* Check-in */
 .checkin { display: flex; flex-direction: column; gap: 16px; margin: auto 0; text-align: center; animation: rise 400ms ease both; }

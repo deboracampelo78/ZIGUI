@@ -12,20 +12,7 @@ import PulseCanvas from "../pulse/PulseCanvas";
 import { breathLevel, cycleLength, phaseAt, totalSeconds } from "../pulse/rhythms";
 import { VISUALS } from "../pulse/visuals";
 import { GIFT_PARAM } from "../share";
-import { DEFAULT_PULSE_STATE, parseState, pathFor, stateConfig, swatch, type StateConfig } from "../zigui";
-
-const colorKey = (state: string) => `zigui:v1:color:${state}`;
-
-/** Cor escolhida para este Pulso (lembrada neste aparelho). */
-function savedHue(config: StateConfig): number {
-  try {
-    const v = Number(window.localStorage.getItem(colorKey(config.id)));
-    if (config.colors.includes(v)) return v;
-  } catch {
-    /* sem localStorage */
-  }
-  return config.colors[0];
-}
+import { DEFAULT_PULSE_STATE, parseState, pathFor, stateConfig, type StateConfig } from "../zigui";
 
 export default function Pulse() {
   const [params, setParams] = useSearchParams();
@@ -71,7 +58,6 @@ function PulseRun({ config, again, gift = false }: { config: StateConfig; again:
   const visual = VISUALS[config.visual];
   const total = totalSeconds(rhythm);
   const breathAt = useMemo(() => (s: number) => breathLevel(rhythm, s), [rhythm]);
-  const [hue, setHue] = useState(() => savedHue(config));
 
   const [stage, setStage] = useState<"run" | "checkin">("run");
   const zigui = useZiguiSession("pulse", config.id, total);
@@ -90,16 +76,6 @@ function PulseRun({ config, again, gift = false }: { config: StateConfig; again:
     if (timer.running && lastPhase.current !== phaseIndex) tap(phase.to > 0.5 ? 14 : [8, 40, 8]);
     lastPhase.current = phaseIndex;
   }, [phaseIndex, phase.to, timer.running]);
-
-  function chooseColor(value: number) {
-    tap(8);
-    setHue(value);
-    try {
-      window.localStorage.setItem(colorKey(config.id), String(value));
-    } catch {
-      /* ignore */
-    }
-  }
 
   /** Abre "Enviar". Durante o Pulso, pausa enquanto a janela está aberta e retoma ao fechar. */
   function share() {
@@ -137,7 +113,7 @@ function PulseRun({ config, again, gift = false }: { config: StateConfig; again:
           t={t}
           total={total}
           breathAt={breathAt}
-          hue={hue}
+          colors={config.colors}
           running={timer.running}
           label={`${visual.name}: visual guiando a respiração`}
         />
@@ -158,22 +134,6 @@ function PulseRun({ config, again, gift = false }: { config: StateConfig; again:
       <p className={`pulse__cue ${phase.to > 0.5 ? "is-in" : "is-out"}`} aria-live="polite">
         {timer.running ? phase.cue : "Pausado"}
       </p>
-
-      {config.colors.length > 1 && (
-        <div className="swatches" role="radiogroup" aria-label="Cor do Pulso">
-          {config.colors.map((c) => (
-            <button
-              key={c}
-              role="radio"
-              aria-checked={c === hue}
-              aria-label={`Cor ${config.colors.indexOf(c) + 1}`}
-              className={`swatch${c === hue ? " is-on" : ""}`}
-              style={{ background: swatch(c) }}
-              onClick={() => chooseColor(c)}
-            />
-          ))}
-        </div>
-      )}
 
       <div className="controls">
         {timer.running ? (

@@ -1,26 +1,28 @@
 import { useEffect, useRef, useState } from "react";
 
+import { hueBlend } from "../zigui";
 import { postProcess } from "./draw/post";
 import type { Visual } from "./visuals";
 
 /**
  * Canvas 2D em tela cheia, atrás da interface. Nítido em telas de alta densidade
- * (limitado a 2x para não pesar). Ao trocar de cor, a cor desliza suavemente até a nova.
+ * (limitado a 2x para não pesar). A cor muda sozinha ao longo do Pulso: na troca, a cena na
+ * cor nova aparece suavemente por cima da cena na cor anterior (cada cena só usa as suas
+ * camadas prontas, então a troca não pesa).
  */
-export default function PulseCanvas({ visual, t, total, breathAt, hue, running, label }: {
+export default function PulseCanvas({ visual, t, total, breathAt, colors, running, label }: {
   visual: Visual;
   t: number;
   total: number;
   breathAt: (t: number) => number;
-  hue: number;
+  colors: number[];
   running: boolean;
   label: string;
 }) {
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const buffer = useRef<HTMLCanvasElement | null>(null);
   const [size, setSize] = useState({ w: window.innerWidth, h: window.innerHeight });
-  const shownHue = useRef(hue);
-  const [, redraw] = useState(0);
 
   useEffect(() => {
     const el = wrap.current;
@@ -31,13 +33,6 @@ export default function PulseCanvas({ visual, t, total, breathAt, hue, running, 
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-
-  // Pausado, o tempo não anda; então anima a troca de cor por conta própria.
-  useEffect(() => {
-    if (running || Math.abs(shownHue.current - hue) < 0.5) return;
-    const id = requestAnimationFrame(() => redraw((n) => n + 1));
-    return () => cancelAnimationFrame(id);
-  });
 
   useEffect(() => {
     const c = canvas.current;
@@ -50,22 +45,42 @@ export default function PulseCanvas({ visual, t, total, breathAt, hue, running, 
       c.width = pw;
       c.height = ph;
     }
-    // Desliza a cor pelo caminho mais curto do círculo de cores.
-    const diff = ((hue - shownHue.current + 540) % 360) - 180;
-    shownHue.current = Math.abs(diff) < 0.5 ? hue : shownHue.current + diff * 0.08;
-
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = "source-over";
-    const frame = {
-      ctx, w: size.w, h: size.h, t, total, progress: Math.min(1, t / total),
-      breath: breathAt(t), breathAt, hue: shownHue.current,
+    const [fromHue, toHue, mix] = hueBlend(colors, t, total);
+    const base = {
+      w: size.w, h: size.h, t, total, progress: Math.min(1, t / total),
+      breath: breathAt(t), breathAt,
     };
-    visual.draw(frame);
+    const paint = (target: CanvasRenderingContext2D, hue: number) => {
+      target.setTransform(dpr, 0, 0, dpr, 0, 0);
+      target.globalAlpha = 1;
+      target.globalCompositeOperation = "source-over";
+      visual.draw({ ...base, ctx: target, hue });
+      target.globalAlpha = 1;
+      target.globalCompositeOperation = "source-over";
+    };
+
+    if (mix >= 1) {
+      paint(ctx, toHue);
+    } else {
+      // Troca de cor: cena na cor anterior + cena na cor nova aparecendo por cima.
+      paint(ctx, fromHue);
+      const b = (buffer.current ??= document.createElement("canvas"));
+      if (b.width !== pw || b.height !== ph) {
+        b.width = pw;
+        b.height = ph;
+      }
+      const bctx = b.getContext("2d");
+      if (bctx) {
+        paint(bctx, toHue);
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.globalAlpha = mix;
+        ctx.drawImage(b, 0, 0);
+        ctx.globalAlpha = 1;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+    }
     // Acabamento "de cinema" (bloom, profundidade de campo, granulação, vinheta).
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = "source-over";
-    postProcess(frame, c, visual.fx);
+    postProcess({ ...base, ctx, hue: mix < 0.5 ? fromHue : toHue }, c, visual.fx);
   });
 
   return (

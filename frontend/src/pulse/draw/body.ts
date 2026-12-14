@@ -1176,76 +1176,93 @@ export function rain(f: Frame) {
 
 // ===================== Tomar água — Copo d'água gelada =====================
 
-/** Copo "suando": vidro embaçado (fosco, mais denso nas bordas) coberto de gotinhas. Feito uma vez. */
-function condensation(W: number, H: number, rxT: number, rxB: number, eT: number, eB: number, s: number, hue: number) {
-  return memo(`cond3|${Math.round(W)}|${Math.round(H)}|${s}|${hue}`, W * s, H * s, (g, CW, CH) => {
-    // 1) Névoa fosca: grão fino + manchas; vista de raspão (bordas) fica mais branca.
-    const img = g.createImageData(CW, CH);
-    const d = img.data;
-    for (let y = 0; y < CH; y++) {
-      const v = y / CH;
-      const rx = lerp(rxT, rxB, v) * s;
-      for (let x = 0; x < CW; x++) {
-        const xx = (x - CW / 2) / rx;
-        if (xx <= -1 || xx >= 1) continue;
-        const c = Math.sqrt(1 - xx * xx);
-        const n = fbm((x / CW) * 24, v * 40, 24, 40, 3, 77);
-        const grain = rand(x * 12.9 + y * 78.2);
-        const a = (0.025 + 0.085 * smooth(0.35, 0.8, n) + 0.04 * grain) / Math.max(0.28, c);
-        const i = (y * CW + x) * 4;
-        d[i] = 225;
-        d[i + 1] = 238;
-        d[i + 2] = 250;
-        d[i + 3] = Math.min(0.5, a) * 255;
-      }
-    }
-    g.putImageData(img, 0, 0);
-    // 2) Gotinhas (muitas pequenas, algumas grandes): borda escura que refrata, luz embaixo, brilho em cima.
-    g.scale(s, s);
+/**
+ * Copo gelado "suando", como numa foto de verdade: `cold` = névoa fina + gotinhas esparsas e
+ * poucas gotas maiores (vai só onde a água gelada encosta); `warm` = só umas pouquinhas gotinhas
+ * acima da água. Recortado na face DA FRENTE do copo (nada na boca nem na parede de trás).
+ */
+function condensation(kind: "cold" | "warm", W: number, H: number, rxT: number, rxB: number, eT: number, eB: number, s: number, hue: number) {
+  return memo(`cond4|${kind}|${Math.round(W)}|${Math.round(H)}|${s}|${hue}`, W * s, H * s, (g, CW, CH) => {
     const cx = W / 2;
-    for (let i = 0; i < 3200; i++) {
-      const v = rand(i * 1.31 + 7);
-      const y = v * H;
-      const rx = lerp(rxT, rxB, v);
-      const th = (rand(i * 2.17 + 3) * 2 - 1) * 1.45;
-      const x = cx + Math.sin(th) * rx * 0.985;
-      const big = Math.pow(rand(i * 3.7 + 11), 10);
-      const r = 0.5 + Math.pow(rand(i * 5.3), 2) * 1.8 + big * 6;
-      const sx = Math.max(0.25, Math.cos(th));
-      if (r < 1.25) {
-        g.fillStyle = "rgba(0,0,0,0.25)";
-        g.fillRect(x - r * sx * 0.5, y - r * 0.5, Math.max(0.6, r * sx), r);
-        g.fillStyle = hsla(hue, 40, 94, 0.45);
-        g.fillRect(x - r * sx * 0.5, y + r * 0.1, Math.max(0.5, r * sx * 0.8), r * 0.5);
-        continue;
+    if (kind === "cold") {
+      // Névoa fosca fina; vista de raspão (bordas) fica mais branca.
+      const img = g.createImageData(CW, CH);
+      const d = img.data;
+      for (let y = 0; y < CH; y++) {
+        const v = y / CH;
+        const rx = lerp(rxT, rxB, v) * s;
+        for (let x = 0; x < CW; x++) {
+          const xx = (x - CW / 2) / rx;
+          if (xx <= -1 || xx >= 1) continue;
+          const c = Math.sqrt(1 - xx * xx);
+          const n = fbm((x / CW) * 24, v * 40, 24, 40, 3, 77);
+          const grain = rand(x * 12.9 + y * 78.2);
+          const a = (0.025 + 0.07 * smooth(0.35, 0.8, n) + 0.025 * grain) / Math.max(0.3, c);
+          const i = (y * CW + x) * 4;
+          d[i] = 225;
+          d[i + 1] = 238;
+          d[i + 2] = 250;
+          d[i + 3] = Math.min(0.38, a) * 255;
+        }
       }
-      const ry = r * (1 + 0.25 * big);
-      g.fillStyle = "rgba(0,0,0,0.36)";
+      g.putImageData(img, 0, 0);
+    }
+    g.scale(s, s);
+    const bead = (x: number, y: number, r: number, sx: number, a: number) => {
+      if (r < 1.1) {
+        g.fillStyle = `rgba(0,0,0,${0.22 * a})`;
+        g.fillRect(x - r * sx * 0.5, y - r * 0.5, Math.max(0.6, r * sx), r);
+        g.fillStyle = hsla(hue, 40, 94, 0.4 * a);
+        g.fillRect(x - r * sx * 0.5, y + r * 0.1, Math.max(0.5, r * sx * 0.8), r * 0.5);
+        return;
+      }
+      const ry = r * 1.08;
+      g.fillStyle = `rgba(0,0,0,${0.32 * a})`;
       g.beginPath();
       g.ellipse(x, y, r * sx, ry, 0, 0, TAU);
       g.fill();
       const gr = g.createRadialGradient(x, y + ry * 0.35, 0, x, y + ry * 0.2, ry * 0.85);
-      gr.addColorStop(0, hsla(hue, 45, 93, 0.75));
+      gr.addColorStop(0, hsla(hue, 45, 93, 0.7 * a));
       gr.addColorStop(1, hsla(hue, 45, 70, 0));
       g.fillStyle = gr;
       g.beginPath();
       g.ellipse(x, y + ry * 0.12, r * sx * 0.8, ry * 0.8, 0, 0, TAU);
       g.fill();
-      g.fillStyle = "rgba(255,255,255,0.92)";
+      g.fillStyle = `rgba(255,255,255,${0.9 * a})`;
       g.beginPath();
       g.ellipse(x - r * sx * 0.35, y - ry * 0.4, Math.max(0.4, r * sx * 0.22), r * 0.22, 0, 0, TAU);
       g.fill();
+    };
+    const place = (i: number) => {
+      const v = rand(i * 1.31 + 7);
+      const th = (rand(i * 2.17 + 3) * 2 - 1) * 1.4;
+      const y = v * H;
+      return { x: cx + Math.sin(th) * lerp(rxT, rxB, v) * 0.985, y, sx: Math.max(0.25, Math.cos(th)) };
+    };
+    if (kind === "cold") {
+      for (let i = 0; i < 650; i++) {
+        const { x, y, sx } = place(i);
+        bead(x, y, 0.45 + Math.pow(rand(i * 5.3), 2.5) * 1.3, sx, 0.85);
+      }
+      for (let i = 0; i < 9; i++) {
+        const { x, y, sx } = place(i + 5000);
+        bead(x, y, 2.2 + rand(i + 77) * 2.2, sx, 1);
+      }
+    } else {
+      for (let i = 0; i < 45; i++) {
+        const { x, y, sx } = place(i + 9000);
+        bead(x, y, 0.4 + rand(i * 3.3) * 0.7, sx, 0.6);
+      }
     }
-    // Recorta no formato do copo (assim não precisa de recorte a cada quadro).
+    // Recorte: só a face da frente (topo = arco da frente da boca, alguns px abaixo).
     const yb = H - eB;
     g.globalCompositeOperation = "destination-in";
     g.fillStyle = "#000";
     g.beginPath();
-    g.moveTo(cx - rxT, 0);
-    g.lineTo(cx - rxB, yb);
-    g.ellipse(cx, yb, rxB, eB, 0, Math.PI, 0, true);
-    g.lineTo(cx + rxT, 0);
-    g.ellipse(cx, 0, rxT, eT, 0, 0, Math.PI, true);
+    g.moveTo(cx - rxT, 3);
+    g.ellipse(cx, 3, rxT, eT, 0, Math.PI, 0, true);
+    g.lineTo(cx + rxB, yb);
+    g.ellipse(cx, yb, rxB, eB, 0, 0, Math.PI, false);
     g.closePath();
     g.fill();
     g.globalCompositeOperation = "source-over";
@@ -1277,8 +1294,8 @@ export function glass(f: Frame) {
   const wall = rxT * 0.055;
   const yIB = yB - H * 0.12; // fundo grosso
   const yMax = yT + H * 0.1;
-  const fill = lerp(0.3, 0.8, ease(progress * 1.05));
-  const level = clamp01(fill + 0.04 * breath);
+  const fill = lerp(0.85, 0.25, ease(progress * 1.05));
+  const level = clamp01(fill + 0.03 * breath);
   const ys = yIB - level * (yIB - yMax);
   const rS = rxAt(ys) - wall;
   const eS = eAt(ys) * 0.97;
@@ -1464,29 +1481,6 @@ export function glass(f: Frame) {
 
   // 2c) Superfície inclinada e ondulando: clara no fundo (reflete a luz), menisco brilhante.
   g.save();
-  // Parede molhada: filme d'água e gotinhas que a onda deixou no lado de cima.
-  for (const sd of [-1, 1]) {
-    const edge = surfY(sd < 0 ? Math.PI : 0);
-    const top = ys - rS * 0.3 * amp;
-    if (edge - top < 2) continue;
-    const xw = cx + sd * (rxAt(edge) - wall * 1.3);
-    const fg2 = g.createLinearGradient(0, top, 0, edge);
-    fg2.addColorStop(0, white(0));
-    fg2.addColorStop(1, hsla(wh + 10, 50, 85, 0.25));
-    g.fillStyle = fg2;
-    g.fillRect(xw - (sd < 0 ? 0 : 3), top, 3, edge - top);
-    for (let i = 0; i < 6; i++) {
-      const yy = lerp(top, edge, rand(i * 3.1 + (sd + 2) * 17));
-      const xx = cx + sd * (rxAt(yy) - wall * (1.6 + rand(i + 40) * 2.5));
-      const r = 0.7 + rand(i + 41) * 1.1;
-      g.fillStyle = "rgba(0,0,0,0.25)";
-      g.beginPath();
-      g.arc(xx, yy, r, 0, TAU);
-      g.fill();
-      g.fillStyle = white(0.75);
-      g.fillRect(xx - r * 0.5, yy - r * 0.6, Math.max(0.7, r * 0.6), Math.max(0.7, r * 0.6));
-    }
-  }
   const sg = g.createLinearGradient(0, ys - eS - Math.abs(tilt), 0, ys + eS + Math.abs(tilt));
   sg.addColorStop(0, hsla(wh + 5, 55, 84, 0.75 + 0.15 * breath));
   sg.addColorStop(0.55, hsla(wh, 65, 62, 0.55));
@@ -1535,7 +1529,7 @@ export function glass(f: Frame) {
     g.fillStyle = hsla(wh + 10, 60, 92, 0.85 * (1 - age / 0.6) * Math.min(1, amp));
     for (let i = 0; i < 7; i++) {
       const vx = -sd * (10 + rand(nn * 7 + i) * 26);
-      const vy = 40 + rand(nn * 7 + i + 3) * 50 * amp;
+      const vy = 22 + rand(nn * 7 + i + 3) * 30 * amp;
       const px = ex + vx * age;
       const py = ey - (vy * age - 260 * age * age) + (rand(i + 9) - 0.5) * eS;
       const r = (0.7 + rand(nn + i * 5) * 1.2) * (mn / 400);
@@ -1582,33 +1576,47 @@ export function glass(f: Frame) {
   g.ellipse(cx, yB, rxB * 0.98, eB, 0, 0.25, Math.PI - 0.25);
   g.stroke();
 
-  // 2f) Copo suando: vidro embaçado e coberto de gotinhas (de cima a baixo).
-  const cyTop = yT + eT * 0.3;
+  // 2f) Copo suando: névoa e gotinhas só onde a água gelada encosta (abaixo da linha d'água),
+  // com borda macia; acima, quase nada.
   const hb = Math.round(wh / 10) * 10;
-  const cond = condensation(rxT * 2, H + eB, rxT, rxB, eT, eB, s, hb);
-  g.drawImage(cond, cx - rxT, yT, rxT * 2, H + eB);
-  // Onde a água gelada encosta, o vidro embaça mais.
-  const fz = g.createLinearGradient(0, ys - eS, 0, yB);
+  const CH = H + eB;
+  const rows = (img: HTMLCanvasElement, y0: number, y1: number, a: number) => {
+    y0 = Math.max(yT, y0);
+    y1 = Math.min(yT + CH, y1);
+    if (y1 - y0 < 0.5 || a <= 0.01) return;
+    g.globalAlpha = a;
+    g.drawImage(img, 0, (y0 - yT) * s, img.width, (y1 - y0) * s, cx - rxT, y0, rxT * 2, y1 - y0);
+    g.globalAlpha = 1;
+  };
+  g.drawImage(condensation("warm", rxT * 2, CH, rxT, rxB, eT, eB, s, hb), cx - rxT, yT, rxT * 2, CH);
+  const cold = condensation("cold", rxT * 2, CH, rxT, rxB, eT, eB, s, hb);
+  const wl = ys + eS * 0.2; // linha fria (média, não balança com a água)
+  rows(cold, wl, yT + CH, 1);
+  rows(cold, wl - 5, wl, 0.6);
+  rows(cold, wl - 10, wl - 5, 0.32);
+  rows(cold, wl - 16, wl - 10, 0.12);
+  // Onde a água gelada encosta, o vidro embaça um pouco mais.
+  const fz = g.createLinearGradient(0, wl - 6, 0, yB);
   fz.addColorStop(0, white(0));
-  fz.addColorStop(0.08, white(0.05));
-  fz.addColorStop(1, white(0.07));
+  fz.addColorStop(0.06, white(0.035));
+  fz.addColorStop(1, white(0.05));
   g.fillStyle = fz;
   g.beginPath();
-  g.moveTo(cx - rxAt(ys) + 1, ys);
+  g.moveTo(cx - rxAt(wl - 6) + 1, wl - 6);
   g.lineTo(cx - rxB + 1, yB);
   g.ellipse(cx, yB, rxB - 1, eB, 0, Math.PI, 0, true);
-  g.lineTo(cx + rxAt(ys) - 1, ys);
+  g.lineTo(cx + rxAt(wl - 6) - 1, wl - 6);
   g.closePath();
   g.fill();
-  // Gotas grandes escorrendo aos trancos e deixando um rastro limpo.
-  const NS = 8;
+  // Poucas gotas maiores escorrendo devagar, aos trancos, deixando um rastro limpo.
+  const NS = 3;
   for (let i = 0; i < NS; i++) {
-    const per = 7 + rand(i + 200) * 6;
+    const per = 12 + rand(i + 200) * 6;
     const u = (t / per + rand(i + 201)) % 1;
     const cyc = Math.floor(t / per + rand(i + 201));
-    const th = (rand(i * 3.3 + cyc * 7.1) * 2 - 1) * 0.95;
-    const y0 = lerp(cyTop + 6, yIB - H * 0.3, rand(i * 1.9 + cyc * 3.7));
-    const run = H * (0.2 + 0.35 * rand(i + cyc * 5.1));
+    const th = (rand(i * 3.3 + cyc * 7.1) * 2 - 1) * 0.85;
+    const y0 = lerp(wl + 4, Math.max(wl + 6, yIB - H * 0.18), rand(i * 1.9 + cyc * 3.7));
+    const run = H * (0.15 + 0.25 * rand(i + cyc * 5.1));
     const steps = 4;
     const sv = u * steps;
     const d = (Math.floor(sv) + smooth(0.55, 1, sv - Math.floor(sv))) / steps;
