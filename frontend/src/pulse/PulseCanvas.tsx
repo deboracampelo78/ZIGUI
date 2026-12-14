@@ -6,10 +6,36 @@ import type { Visual } from "./visuals";
 
 /**
  * Canvas 2D em tela cheia, atrás da interface. Nítido em telas de alta densidade
- * (limitado a 2x para não pesar). A cor muda sozinha ao longo do Pulso: na troca, a cena na
+ * (até 1,5x; baixa sozinho se o aparelho engasgar). A cor muda sozinha ao longo do Pulso: na troca, a cena na
  * cor nova aparece suavemente por cima da cena na cor anterior (cada cena só usa as suas
  * camadas prontas, então a troca não pesa).
  */
+/** Resolução máxima (pixels de tela por ponto CSS) e mínima aceitável. */
+const MAX_SCALE = 1.5;
+const MIN_SCALE = 0.75;
+
+/**
+ * Mede o intervalo entre quadros e ajusta a resolução: abaixo de ~45 quadros/s reduz um degrau;
+ * folgado por um bom tempo, devolve um pouco de nitidez.
+ */
+function adapt(p: { last: number; avg: number; frames: number; cooldown: number }, scale: { current: number }, running: boolean) {
+  const now = performance.now();
+  const dt = now - p.last;
+  p.last = now;
+  if (!running || dt <= 0 || dt > 1000) return; // pausado ou aba em segundo plano
+  p.avg += (dt - p.avg) * 0.1;
+  p.frames++;
+  if (p.frames < p.cooldown) return;
+  const max = Math.min(window.devicePixelRatio || 1, MAX_SCALE);
+  if (p.avg > 22 && scale.current > MIN_SCALE) {
+    scale.current = Math.max(MIN_SCALE, scale.current * 0.8);
+    p.cooldown = p.frames + 20;
+  } else if (p.avg < 14 && scale.current < max && p.frames > 240) {
+    scale.current = Math.min(max, scale.current * 1.1);
+    p.cooldown = p.frames + 120;
+  }
+}
+
 export default function PulseCanvas({ visual, t, total, breathAt, colors, running, label }: {
   visual: Visual;
   t: number;
@@ -22,6 +48,10 @@ export default function PulseCanvas({ visual, t, total, breathAt, colors, runnin
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const buffer = useRef<HTMLCanvasElement | null>(null);
+  // Qualidade adaptativa: se o aparelho engasgar, desenha com menos pixels (quase não se nota,
+  // porque as cenas são suaves) até a animação ficar lisa.
+  const scale = useRef(Math.min(window.devicePixelRatio || 1, MAX_SCALE));
+  const perf = useRef({ last: 0, avg: 16, frames: 0, cooldown: 0 });
   const [size, setSize] = useState({ w: window.innerWidth, h: window.innerHeight });
 
   useEffect(() => {
@@ -38,7 +68,8 @@ export default function PulseCanvas({ visual, t, total, breathAt, colors, runnin
     const c = canvas.current;
     const ctx = c?.getContext("2d");
     if (!c || !ctx || size.w === 0 || size.h === 0) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    adapt(perf.current, scale, running);
+    const dpr = scale.current;
     const pw = Math.round(size.w * dpr);
     const ph = Math.round(size.h * dpr);
     if (c.width !== pw || c.height !== ph) {
