@@ -40,7 +40,7 @@ export const STATES: StateConfig[] = [
     icon: "M2 12 C 5 8, 8 8, 10 12 S 15 16, 18 12 S 22 8, 24 12",
   },
   {
-    id: "panic", group: "calm", label: "Pânico", hint: "Pena · desacelerar",
+    id: "panic", group: "calm", label: "Acalmar a mente", hint: "Pena · desacelerar",
     visual: "anchor", rhythm: RHYTHMS.sigh, colors: [205, 185, 225, 160],
     icon: "M19 3 C11 4, 7 10, 7 17 M7 17 C12 16, 17 12, 19 3 M9 13 L13 11 M10 9.5 L15 7.5",
     note: "Isso passa. Se as crises forem frequentes, vale conversar com um profissional de saúde. Em emergência, ligue 192 (SAMU).",
@@ -167,8 +167,8 @@ export const STATES: StateConfig[] = [
     id: "love", group: "feelings", label: "Te amo", hint: "Coração · amor",
     visual: "heart",
     rhythm: rhythm("love", "Respiração do coração · 5–5",
-      inhale(5, "Inspire… sinta o amor…"), exhale(5, "Solte… envie esse amor.")),
-    colors: [345, 330, 10, 300],
+      inhale(5, "Inspire… pense em quem você ama…"), exhale(5, "Solte… envie esse carinho.")),
+    colors: [20, 345, 45, 300],
     icon: "M13 17 C5 11, 6 5, 10 5 C12 5, 13 7, 13 7 C13 7, 14 5, 16 5 C20 5, 21 11, 13 17 Z",
   },
   {

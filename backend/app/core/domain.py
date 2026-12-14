@@ -127,7 +127,7 @@ class ZiguiState(StrEnum):
 
     RACING = "racing"  # Desacelerar
     ANXIOUS = "anxious"  # Ansiedade
-    PANIC = "panic"  # Pânico
+    PANIC = "panic"  # Acalmar a mente
     OVERWHELMED = "overwhelmed"  # Limpar a alma
     ANGRY = "angry"  # Irritação
     TIRED = "tired"  # Recarregar energias

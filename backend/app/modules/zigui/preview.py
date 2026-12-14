@@ -13,7 +13,7 @@ from app.core.domain import ZiguiState
 STATE_LABELS: dict[ZiguiState, str] = {
     ZiguiState.RACING: "Desacelerar",
     ZiguiState.ANXIOUS: "Ansiedade",
-    ZiguiState.PANIC: "Pânico",
+    ZiguiState.PANIC: "Acalmar a mente",
     ZiguiState.ANGRY: "Acabar com a irritação",
     ZiguiState.OVERWHELMED: "Limpar a alma",
     ZiguiState.BREATHE: "Respirar",

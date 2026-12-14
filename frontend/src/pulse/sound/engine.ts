@@ -87,7 +87,8 @@ interface OneShotOpts {
 export class Kit {
   private sources: AudioScheduledSourceNode[] = [];
   private timers: Timer[] = [];
-  private voices = 0;
+  /** Quando (tempo de áudio) termina cada som curto em andamento. */
+  private voiceEnds: number[] = [];
   /** Máximo de sons curtos tocando ao mesmo tempo (leve no celular). */
   static MAX_VOICES = 14;
 
@@ -168,17 +169,17 @@ export class Kit {
     param.setTargetAtTime(value, when, tc);
   }
 
-  private claim(): boolean {
-    if (this.voices >= Kit.MAX_VOICES) return false;
-    this.voices++;
+  /** Reserva uma "voz" de `when` até `end` (conta pelo tempo de áudio: vale também offline). */
+  private claim(when: number, end: number): boolean {
+    this.voiceEnds = this.voiceEnds.filter((e) => e > when);
+    if (this.voiceEnds.length >= Kit.MAX_VOICES) return false;
+    this.voiceEnds.push(end);
     return true;
   }
 
-  private release = () => { this.voices = Math.max(0, this.voices - 1); };
-
   /** Nota curta com envelope (pluck/caixinha de música). */
-  tone(freq: number, when: number, { dest = this.out, gain = 0.1, attack = 0.01, decay = 1.2, type = "sine", glideTo = 0 }: OneShotOpts & { glideTo?: number } = {}): void {
-    if (!this.claim()) return;
+  tone(freq: number, when: number, { dest = this.out, gain = 0.1, attack = 0.01, decay = 1.2, type = "sine", glideTo = 0, glideTime = 0 }: OneShotOpts & { glideTo?: number; glideTime?: number } = {}): void {
+    if (!this.claim(when, when + attack + decay)) return;
     const env = this.ctx.createGain();
     env.gain.setValueAtTime(0, when);
     env.gain.linearRampToValueAtTime(gain, when + attack);
@@ -187,11 +188,11 @@ export class Kit {
     const o = this.ctx.createOscillator();
     o.type = type;
     o.frequency.setValueAtTime(freq, when);
-    if (glideTo) o.frequency.exponentialRampToValueAtTime(glideTo, when + attack + decay * 0.5);
+    if (glideTo) o.frequency.exponentialRampToValueAtTime(glideTo, when + (glideTime || attack + decay * 0.5));
     o.connect(env);
     o.start(when);
     o.stop(when + attack + decay + 0.1);
-    o.onended = () => { o.disconnect(); env.disconnect(); this.release(); };
+    o.onended = () => { o.disconnect(); env.disconnect(); };
   }
 
   /** Sino: soma de parciais inarmônicas com decaimentos diferentes (sino / tigela / chime). */
@@ -205,7 +206,7 @@ export class Kit {
 
   /** Rajada curta de ruído filtrado (estalo, gota, onda, "pop"). */
   burst(when: number, { dest = this.out, gain = 0.1, attack = 0.002, decay = 0.05, freq = 1500, q = 1, type = "bandpass" as BiquadFilterType, kind = "white" as NoiseKind, glideTo = 0 } = {}): void {
-    if (!this.claim()) return;
+    if (!this.claim(when, when + attack + decay * 1.5)) return;
     const env = this.ctx.createGain();
     env.gain.setValueAtTime(0, when);
     env.gain.linearRampToValueAtTime(gain, when + attack);
@@ -222,12 +223,12 @@ export class Kit {
     src.connect(f);
     src.start(when, rand(0, NOISE_SECONDS - 1));
     src.stop(when + attack + decay * 1.5 + 0.05);
-    src.onended = () => { src.disconnect(); f.disconnect(); env.disconnect(); this.release(); };
+    src.onended = () => { src.disconnect(); f.disconnect(); env.disconnect(); };
   }
 
   /** Piado curto (passarinho sintético): seno com glissando. */
   chirp(when: number, from: number, to: number, dur: number, gain: number, dest: AudioNode = this.out): void {
-    if (!this.claim()) return;
+    if (!this.claim(when, when + dur)) return;
     const env = this.ctx.createGain();
     env.gain.setValueAtTime(0, when);
     env.gain.linearRampToValueAtTime(gain, when + dur * 0.25);
@@ -240,7 +241,7 @@ export class Kit {
     o.connect(env);
     o.start(when);
     o.stop(when + dur + 0.02);
-    o.onended = () => { o.disconnect(); env.disconnect(); this.release(); };
+    o.onended = () => { o.disconnect(); env.disconnect(); };
   }
 
   /** Repete `fn(when)` em intervalos aleatórios entre `min` e `max` segundos. */

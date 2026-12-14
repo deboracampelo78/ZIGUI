@@ -7,6 +7,17 @@ import { hz, type Kit, type Scape, type ScapeBuilder } from "./engine";
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(Math.random() * xs.length)];
 const chance = (p: number) => Math.random() < p;
+/** Gerador aleatório com semente (mulberry32): variação natural, mas reproduzível. */
+function seeded(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 
 /* ---------- Pedaços reaproveitados ---------- */
 
@@ -207,17 +218,35 @@ export const SCAPES: Record<string, ScapeBuilder> = {
     };
   },
 
-  /** Chuva que acalma: chuva constante, chiado de gotas e um pingo de vez em quando. */
+  /**
+   * Chuva que acalma: SÓ gotas caindo na água (sem chiado de chuva, sem pad). Cada gota é uma
+   * bolhinha ressonante ("plip": seno com subida rápida de tom em 20–40 ms) + um toque de ruído
+   * bem curtinho; tom, volume e lado variam (gerador com semente). De vez em quando um "plop"
+   * mais grave. Mais gotas na inspiração, menos na expiração; calmo, nunca tempestade.
+   */
   rain: (k) => {
-    const lp = k.filter("lowpass", 4000, 0.5, k.gain(0.22));
-    k.noise("white", k.filter("highpass", 500, 0.5, lp));
-    k.noise("brown", k.filter("lowpass", 200, 0.5, k.gain(0.3)));
-    k.every(0.03, 0.12, (when) => k.burst(when, { freq: rand(2000, 4500), q: 1.5, gain: rand(0.01, 0.035), decay: 0.012 }));
-    k.every(1.6, 4.2, (when) => {
-      const f = rand(800, 1200);
-      k.tone(f, when, { gain: 0.045, attack: 0.003, decay: 0.09, glideTo: f * 1.7 });
+    const rnd = seeded(20251213);
+    const r = (a: number, b: number) => a + rnd() * (b - a);
+    // Água quase inaudível (só um fundo grave, sem chiado).
+    k.noise("brown", k.filter("lowpass", 220, 0.5, k.gain(0.012)));
+    const spots = [-0.75, -0.4, -0.1, 0.2, 0.5, 0.8].map((x) => k.pan(x));
+    let b = 0;
+    const drop = (when: number, deep: boolean) => {
+      const dest = spots[Math.floor(rnd() * spots.length)];
+      const f0 = deep ? r(260, 420) : r(550, 900);
+      const f1 = f0 * (deep ? r(1.8, 2.3) : r(1.9, 2.6));
+      const g = deep ? r(0.22, 0.3) : r(0.08, 0.22);
+      k.tone(f0, when, { dest, gain: g, attack: 0.002, decay: deep ? r(0.12, 0.18) : r(0.05, 0.09), glideTo: f1, glideTime: r(0.02, 0.04) });
+      k.burst(when, { dest, type: "highpass", freq: deep ? 1200 : 2200, q: 0.7, gain: g * 0.25, attack: 0.001, decay: 0.004 });
+    };
+    k.every(0.09, 0.22, (when) => {
+      if (rnd() > 0.3 + 0.6 * b) return; // ~2–6 gotas/s seguindo a respiração
+      drop(when + r(0, 0.05), rnd() < 0.07);
     });
-    return { breathDepth: 0.15, update: (b, _t, _p, when) => k.set(lp.frequency, 2600 + 1800 * b, when, 0.3) };
+    return {
+      breathDepth: 0.1,
+      update: (bb) => { b = bb; },
+    };
   },
 
   /** Bom dia: passarinhos sintéticos sobre um pad maior e quente. */
@@ -379,12 +408,35 @@ export const SCAPES: Record<string, ScapeBuilder> = {
     };
   },
 
-  /** Te amo: acorde romântico com um coração pulsando suave. */
+  /**
+   * Te amo: canção de ninar em família (serve de filho para pai/mãe também). Melodia simples,
+   * lenta e terna de caixinha de música/celesta em fá maior — uma nota a cada 1,25 s, presa
+   * ao relógio do Pulso (frase que sobe na inspiração e repousa na expiração) — sobre um pad
+   * claro e morno. Coração bem baixinho.
+   */
   love: (k) => {
-    const pad = k.pad(chord(1, 5, 8, 12, 15), k.out, { level: 0.09, cutoff: 700 });
-    k.lfo(4.5, 6, pad.oscs[0].detune);
-    heartbeat(k, 0.9, 0.3);
-    return { update: (b, _t, _p, when) => k.set(pad.filter.frequency, 550 + 700 * b, when) };
+    const pad = k.pad(chord(5, 9, 12, 17), k.out, { level: 0.06, cutoff: 650, detune: 4 });
+    heartbeat(k, 1.0, 0.1);
+    // Melodia original (MIDI; 0 = pausa). 8 notas = 10 s = uma respiração 5–5.
+    const MELODY = [
+      69, 72, 69, 65, 67, 69, 67, 0, //   inspira: lá dó lá fá · sol lá sol
+      69, 72, 74, 72, 69, 67, 65, 0, //   solta:   lá dó ré dó · lá sol fá
+    ];
+    const STEP = 1.25;
+    let last = -1;
+    return {
+      update(b, t, _p, when) {
+        k.set(pad.filter.frequency, 550 + 450 * b, when);
+        const idx = Math.floor(t / STEP);
+        if (idx === last) return;
+        last = idx;
+        const m = MELODY[idx % MELODY.length];
+        if (m) {
+          k.bell(hz(m), when, { gain: 0.07, decay: 2.6, partials: [1, 4] }); // celesta
+          if (idx % 8 === 0) k.tone(hz(m - 24), when, { gain: 0.03, attack: 0.03, decay: 2.2 }); // baixo suave
+        }
+      },
+    };
   },
 
   /** Gratidão: campo à noite com grilos e brilhinhos. */
@@ -514,9 +566,9 @@ export const SCAPES: Record<string, ScapeBuilder> = {
  * -27 dBFS RMS; "Dor de cabeça" e "Foco" um pouco mais baixas de propósito).
  */
 const LEVELS: Record<string, number> = {
-  racing: 2, anxious: 0.8, panic: 2, angry: 0.85, overwhelmed: 1.9, breathe: 2.2, rain: 0.9, morning: 2,
-  tired: 1.6, eyes: 2.2, sleep: 1.4, headache: 0.6, hungry: 1.2, low: 2.4, cheer: 2, courage: 3,
-  longing: 2, selfcare: 2.3, love: 1.9, gratitude: 2.8, switch: 1.1, focus: 0.55, creative: 2.6,
+  racing: 2, anxious: 0.8, panic: 2, angry: 0.85, overwhelmed: 1.9, breathe: 2.2, rain: 1.6, morning: 2,
+  tired: 1.6, eyes: 2.2, sleep: 1.4, headache: 0.6, hungry: 1.2, low: 2, cheer: 2, courage: 3,
+  longing: 2, selfcare: 2.3, love: 1.8, gratitude: 2.8, switch: 1.1, focus: 0.55, creative: 2.6,
   decide: 1.1, meditate: 1.2, confidence: 0.85,
 };
 
