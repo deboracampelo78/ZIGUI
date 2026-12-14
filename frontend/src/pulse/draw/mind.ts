@@ -1868,61 +1868,275 @@ function lhFar(w: number, h: number, hue: number, dpr: number) {
   });
 }
 
+/**
+ * Facho de luz pronto (feito uma vez por cor): cone deitado, estreito na lente e largo na
+ * ponta, com núcleo, corpo, halo e o ar úmido (névoa) já "assados" dentro. Por quadro ele só
+ * é esticado/espelhado com drawImage, sem montar degradês grandes.
+ */
+function lhBeamSprite(hue: number) {
+  const SW = 256;
+  const SH = 64;
+  return cached(`lhbeam${hk(hue)}`, SW, SH, 1, (g) => {
+    const img = g.createImageData(SW, SH);
+    const along = (u: number) =>
+      u < 0.25 ? lerp(1, 0.65, u / 0.25) : u < 0.6 ? lerp(0.65, 0.25, (u - 0.25) / 0.35) : lerp(0.25, 0, (u - 0.6) / 0.4);
+    for (let y = 0; y < SH; y++) {
+      const v = Math.abs((y + 0.5 - SH / 2) / (SH / 2));
+      for (let x = 0; x < SW; x++) {
+        const u = (x + 0.5) / SW;
+        const wH = 0.15 + 0.85 * u; // meia largura do halo (1 = borda da imagem)
+        const rH = v / wH;
+        const rB = rH * 1.9;
+        const rC = rH * (1.9 / 0.35);
+        const sH = rH < 1 ? (1 - rH * rH) ** 2 : 0;
+        const sB = clamp01((1 - rB) / 0.35);
+        const sC = clamp01((1 - rC) / 0.5);
+        const n = 0.5 + 0.28 * Math.sin(u * 23 + Math.sin(v * 3 + u * 5) * 2) + 0.22 * Math.sin(u * 53 + v * 6 + 1.3)
+          + 0.18 * Math.sin(u * 11 - v * 9 + 2.1);
+        const mist = clamp01(n) ** 1.6;
+        const I = (along(u) * (0.55 * sH + sB * sB + 0.8 * sC + 1.0 * sH * mist)) / 2.2;
+        const o = (y * SW + x) * 4;
+        img.data[o] = img.data[o + 1] = img.data[o + 2] = 255;
+        img.data[o + 3] = Math.round(clamp01(I) * 255);
+      }
+    }
+    g.putImageData(img, 0, 0);
+    g.globalCompositeOperation = "source-in";
+    g.fillStyle = hsla(hue, 40, 86, 1);
+    g.fillRect(0, 0, SW, SH);
+  });
+}
+
+/**
+ * Cenário inteiro "assado" numa imagem só: céu, lua, nuvens, costa distante, mar, névoa,
+ * ponta de pedra com o farol, pedras da frente e as faixas escuras do texto.
+ * Existem duas versões por cor: noite (dawn = 0) e aurora (dawn = 1); por quadro a aurora
+ * é misturada por cima conforme a sessão avança. A aurora só cobre a parte de cima (o
+ * resto é igual nas duas), então custa menos.
+ */
+const LH_DAWN_H = 0.74;
+const lhBg = new Map<string, { c: HTMLCanvasElement; done: number }>();
+const LH_BG_STAGES = 4;
+/**
+ * Devolve o cenário pronto. Ele é pintado em 4 etapas; `budget` limita quantas etapas
+ * fazer agora (a preparação de uma cor nova faz uma por quadro). Sem limite, completa tudo.
+ */
+function lhBackdrop(w: number, h: number, hue: number, dawn: 0 | 1, ds: number, budget = Infinity) {
+  const key = `${dawn}|${hk(hue)}|${Math.round(w)}x${Math.round(h)}@${ds}`;
+  let e = lhBg.get(key);
+  if (!e) {
+    // No máximo 2 cores × (noite + aurora) guardadas.
+    if (lhBg.size >= 4) lhBg.delete(lhBg.keys().next().value as string);
+    const c = document.createElement("canvas");
+    c.width = Math.ceil(w * ds);
+    c.height = Math.ceil((dawn ? h * LH_DAWN_H : h) * ds);
+    e = { c, done: 0 };
+    lhBg.set(key, e);
+  }
+  if (e.done < LH_BG_STAGES) {
+    const g = e.c.getContext("2d")!;
+    const stages = lhBgStages(g, w, h, hue, dawn, Math.min(1.5, ds));
+    while (e.done < LH_BG_STAGES && budget-- > 0) {
+      g.setTransform(ds, 0, 0, ds, 0, 0);
+      g.globalAlpha = 1;
+      g.globalCompositeOperation = "source-over";
+      stages[e.done++]();
+    }
+  }
+  return e.c;
+}
+
+/** As 4 etapas de pintura do cenário (céu / nuvens e costa / mar / pedra, farol e faixas). */
+function lhBgStages(g: CanvasRenderingContext2D, w: number, h: number, hue: number, dawn: 0 | 1, cs: number) {
+  const G = lhGeo(w, h);
+  const { hz, tx, wl } = G;
+  const c = dawn;
+  const mx = w * 0.79;
+  const my = h * 0.17;
+  const seaH = h - hz;
+  const mW = Math.round(w * 1.5);
+  return [() => {
+    // Céu.
+    const sg = g.createLinearGradient(0, 0, 0, hz);
+    sg.addColorStop(0, hsla(hue + 15, 45, 4 + 2 * c, 1));
+    sg.addColorStop(0.45, hsla(hue + 5, 42, 9 + 5 * c, 1));
+    sg.addColorStop(0.85, hsla(hue - 5, 40, 16 + 10 * c, 1));
+    sg.addColorStop(1, hsla(hue - 15, 42, 23 + 14 * c, 1));
+    g.fillStyle = sg;
+    g.fillRect(0, 0, w, hz + 2);
+    g.globalAlpha = 0.14 + 0.5 * c;
+    g.drawImage(glowSprite(hue - 30, 55, 65), w * 0.72 - w * 0.9, hz - h * 0.3, w * 1.8, h * 0.6);
+    g.globalAlpha = 0.95 - 0.6 * c;
+    g.drawImage(lhStars(w, Math.round(hz)), 0, 0);
+    g.globalAlpha = 1;
+    // Lua com halo.
+    g.globalCompositeOperation = "lighter";
+    light(g, glowSprite(hue, 70, 35), mx, my, w * 0.3, 0.16);
+    light(g, glowSprite(hue, 80, 30), mx, my, w * 0.09, 0.3);
+    g.globalCompositeOperation = "source-over";
+    const mr = w * 0.032;
+    g.drawImage(lhMoon(hue), mx - mr, my - mr, mr * 2, mr * 2);
+  }, () => {
+    // Nuvens (paradas: o movimento fica com o facho, o mar e a espuma).
+    const cW = Math.round(w * 1.6);
+    for (const [seed, n, ox, y0, al] of [[100, 46, -0.25, -h * 0.06, 0.9], [200, 34, -0.6, h * 0.12, 0.8]] as const) {
+      g.globalAlpha = al * (1 - 0.25 * c);
+      g.drawImage(lhClouds(w, h, hue, seed, n), ox * w, y0, cW, h * 0.5);
+    }
+    g.globalAlpha = 1;
+    // Costa distante.
+    const farH = h * 0.05;
+    g.drawImage(lhFar(w, h, hue, cs), 0, hz - farH + 1, w, farH);
+  }, () => {
+    // Mar (abaixo de ~74% da altura fica igual nas duas versões, para a mistura não marcar).
+    const sea = g.createLinearGradient(0, hz, 0, h);
+    sea.addColorStop(0, hsla(hue - 10, 32, 20 + 10 * c, 1));
+    sea.addColorStop(0.05, hsla(hue, 40, 11 + 5 * c, 1));
+    sea.addColorStop(0.2, hsla(hue + 3, 43, 8 + 2 * c, 1));
+    sea.addColorStop(0.36, hsla(hue + 5, 45, 6.5, 1));
+    sea.addColorStop(1, hsla(hue + 10, 50, 2.5, 1));
+    g.fillStyle = sea;
+    g.fillRect(0, hz, w, seaH);
+    g.globalCompositeOperation = "lighter";
+    g.globalAlpha = 0.16;
+    g.drawImage(glowSprite(hue, 72, 30), mx - w * 0.1, hz - seaH * 0.05, w * 0.2, seaH * 0.8);
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = "source-over";
+    // Cristas das ondas em perspectiva (tracejadas).
+    g.strokeStyle = hsla(hue + 10, 50, 2, 0.45);
+    for (let i = 0; i < 20; i++) {
+      const z = (i + 0.5) / 20;
+      const y = hz + seaH * Math.pow(z, 1.8);
+      const amp = (0.4 + z * 5) * 0.85;
+      const fr = TAU / (28 + z * 170);
+      g.lineWidth = 0.6 + z * 2.6;
+      g.setLineDash([20 + z * 120, 6 + z * 50]);
+      g.lineDashOffset = rand(i + 880) * 300;
+      g.beginPath();
+      for (let x = -12; x <= w + 12; x += 12) {
+        g.lineTo(x, y + Math.sin(x * fr + i * 1.9) * amp + Math.sin(x * fr * 2.3 + i) * amp * 0.4);
+      }
+      g.stroke();
+    }
+    g.setLineDash([]);
+    // Brilhos fracos espalhados pelo mar todo.
+    g.globalCompositeOperation = "lighter";
+    g.fillStyle = hsla(hue - 5, 35, 82, 1);
+    for (let i = 0; i < 260; i++) {
+      const z = rand(i + 7000) ** 1.3;
+      const y = hz + seaH * Math.pow(z, 1.8);
+      if (y > h * 0.9) continue;
+      const len = 2 + z * z * 34 * (0.5 + rand(i + 7001));
+      g.globalAlpha = (0.03 + 0.05 * rand(i + 7002)) * (1 - 0.6 * clamp01(1 - Math.abs(y - h * 0.84) / (h * 0.08)));
+      g.fillRect(rand(i + 7003) * w - len / 2, y, len, 0.6 + z * 1.6);
+    }
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = "source-over";
+    // Névoa sobre o horizonte.
+    g.globalAlpha = 0.4 * (1 - 0.45 * c);
+    g.drawImage(lhMist(w, h, hue, 700), -w * 0.3, hz - h * 0.12, mW, h * 0.2);
+    g.globalAlpha = 1;
+  }, () => {
+    // Ponta de pedra com o farol e as pedras da frente.
+    g.drawImage(lhLand(w, h, hue, cs), 0, h * LAND[0], w, h * (LAND[1] - LAND[0]));
+    if (!dawn) g.drawImage(lhFore(w, h, hue, cs), 0, h * FORE, w, h * (1 - FORE));
+    // Névoa rente à água (termina antes de 74% para não marcar a mistura).
+    g.globalAlpha = 0.18 * (1 - 0.5 * c);
+    g.drawImage(lhMist(w, h, hue, 700), -w * 0.1, wl - h * 0.07, mW, h * 0.1);
+    g.globalAlpha = 1;
+    // Reflexo da lanterna na água, por baixo da pedra (bem suave).
+    g.globalCompositeOperation = "lighter";
+    g.globalAlpha = 0.07;
+    g.drawImage(glowSprite(hue, 75, 35), tx - w * 0.05, wl, w * 0.1, h * 0.2);
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = "source-over";
+    // Faixas escuras para o texto (topo e 78–90%).
+    const top = g.createLinearGradient(0, 0, 0, h * 0.14);
+    top.addColorStop(0, "rgba(0,0,0,0.35)");
+    top.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = top;
+    g.fillRect(0, 0, w, h * 0.14);
+    const band = g.createLinearGradient(0, h * 0.73, 0, h * 0.94);
+    band.addColorStop(0, "rgba(0,0,0,0)");
+    band.addColorStop(0.4, "rgba(0,0,0,0.22)");
+    band.addColorStop(0.7, "rgba(0,0,0,0.22)");
+    band.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = band;
+    g.fillRect(0, h * 0.73, w, h * 0.21);
+  }];
+}
+
+/**
+ * Uma cor nova (troca de cor) é preparada aos poucos: uma camada por quadro, para não
+ * travar o celular. Enquanto isso o quadro usa a última cor já pronta (na troca de cor as
+ * duas aparecem misturadas, então quase não se nota).
+ */
+const lhReady = new Set<string>();
+const lhStep = new Map<string, number>();
+let lhLastHue: number | null = null;
+function lhPrepare(w: number, h: number, hue: number, cs: number, ds: number) {
+  const key = `${hk(hue)}|${Math.round(w)}x${Math.round(h)}@${ds}`;
+  if (lhReady.has(key)) return true;
+  // Cada etapa devolve as imagens que pintou; copiá-las para uma telinha de 1 px obriga o
+  // navegador a pintar AGORA (ele adia o trabalho até a imagem ser usada, o que jogaria
+  // tudo no primeiro quadro da cor nova).
+  const steps: (() => HTMLCanvasElement[])[] = [
+    () => [lhStars(w, Math.round(lhGeo(w, h).hz)), lhMoon(hue), lhFar(w, h, hue, cs)],
+    () => [lhClouds(w, h, hue, 100, 46)],
+    () => [lhClouds(w, h, hue, 200, 34), lhMist(w, h, hue, 700)],
+    () => [lhLand(w, h, hue, cs)],
+    () => [lhFore(w, h, hue, cs), lhBeamSprite(hue)],
+  ];
+  for (let k = 0; k < LH_BG_STAGES; k++) steps.push(() => [lhBackdrop(w, h, hue, 0, ds, 1)]);
+  for (let k = 0; k < LH_BG_STAGES; k++) steps.push(() => [lhBackdrop(w, h, hue, 1, ds, 1)]);
+  const i = lhStep.get(key) ?? 0;
+  const pin = scratch("lhpin", 1, 1).getContext("2d")!;
+  for (const c of steps[i]()) pin.drawImage(c, 0, 0, 1, 1);
+  if (i + 1 < steps.length) {
+    lhStep.set(key, i + 1);
+    return false;
+  }
+  lhStep.delete(key);
+  if (lhReady.size > 8) lhReady.clear();
+  lhReady.add(key);
+  return true;
+}
+
 export function lighthouse(f: Frame) {
-  const { ctx, w, h, t, breath, hue, progress } = f;
+  const { ctx, w, h, t, breath, progress } = f;
   ctx.save();
-  const dpr = dprOf(ctx);
+  // Camadas intermediárias no máximo em 1,5x. Só os dois cenários prontos (noite/aurora)
+  // ficam na densidade real da tela (até 2x): esticar 1,5x→2x a cada quadro custa ~4–5 ms,
+  // copiar 1:1 custa ~0,3 ms.
+  const ds = dprOf(ctx);
+  const cs = Math.min(1.5, ds);
+  let hue = f.hue;
+  if (!lhPrepare(w, h, hue, cs, ds)) {
+    if (lhLastHue !== null) hue = lhLastHue;
+    else while (!lhPrepare(w, h, hue, cs, ds));
+  }
+  lhLastHue = hue;
   const G = lhGeo(w, h);
   const { hz, tx, ly, gw, gTop, gBot, tt, wl, x1 } = G;
   const clear = ease(clamp01(progress * 1.1));
   const energy = (0.45 + 0.55 * breath) * (1 - 0.5 * clear); // mar bravo → calmo
   const mx = w * 0.79;
-  const my = h * 0.17;
   const spray = glowSprite(hue, 92, 12);
+  const seaH = h - hz;
   const textMask = (y: number) => 1 - 0.6 * clamp01(1 - Math.abs(y - h * 0.84) / (h * 0.08));
 
-  // 1) Céu do crepúsculo/noite, que clareia como aurora com a sessão.
-  const sg = ctx.createLinearGradient(0, 0, 0, hz);
-  sg.addColorStop(0, hsla(hue + 15, 45, 4 + 2 * clear, 1));
-  sg.addColorStop(0.45, hsla(hue + 5, 42, 9 + 5 * clear, 1));
-  sg.addColorStop(0.85, hsla(hue - 5, 40, 16 + 10 * clear, 1));
-  sg.addColorStop(1, hsla(hue - 15, 42, 23 + 14 * clear, 1));
-  ctx.fillStyle = sg;
-  ctx.fillRect(0, 0, w, hz + 2);
-  // Brilho da aurora no horizonte (sprite esticado: mais leve que um degradê radial).
-  ctx.globalAlpha = 0.14 + 0.5 * clear;
-  ctx.drawImage(glowSprite(hue - 30, 55, 65), w * 0.72 - w * 0.9, hz - h * 0.3, w * 1.8, h * 0.6);
-  ctx.globalAlpha = 1;
-  ctx.globalAlpha = 0.95 - 0.6 * clear;
-  ctx.drawImage(lhStars(w, Math.round(hz)), 0, 0);
-  ctx.globalAlpha = 1;
-  ctx.globalCompositeOperation = "lighter";
-  for (let i = 0; i < 10; i++) {
-    const tw = 0.5 + 0.5 * Math.sin(t * (0.4 + rand(i + 5300)) + i * 2);
-    light(ctx, glowSprite(hue + 20, 85, 25), rand(i + 5310) * w, (0.14 + rand(i + 5320) * 0.3) * h, 2 + rand(i + 5330) * 2.5, tw * 0.5 * (1 - 0.6 * clear));
-  }
-  // Lua e seu halo.
-  light(ctx, glowSprite(hue, 70, 35), mx, my, w * 0.3, 0.16);
-  light(ctx, glowSprite(hue, 80, 30), mx, my, w * 0.09, 0.3);
+  // 1) Cenário pronto: noite e, por cima, a aurora que chega com a sessão (cópias 1:1).
   ctx.globalCompositeOperation = "source-over";
-  const mr = w * 0.032;
-  ctx.drawImage(lhMoon(hue), mx - mr, my - mr, mr * 2, mr * 2);
-
-  // 2) Nuvens em duas alturas, correndo devagar.
-  const cW = Math.round(w * 1.6);
-  for (const [seed, n, sp, y0, al] of [[100, 46, 3.2, -h * 0.06, 0.9], [200, 34, 5.5, h * 0.12, 0.8]] as const) {
-    const cl = lhClouds(w, h, hue, seed, n);
-    const ox = -((t * sp + seed) % cW);
-    ctx.globalAlpha = al * (1 - 0.25 * clear);
-    ctx.drawImage(cl, ox, y0, cW, h * 0.5);
-    ctx.drawImage(cl, ox + cW, y0, cW, h * 0.5);
+  ctx.drawImage(lhBackdrop(w, h, hue, 0, ds), 0, 0, w, h);
+  if (clear > 0.004) {
+    ctx.globalAlpha = clear;
+    ctx.drawImage(lhBackdrop(w, h, hue, 1, ds), 0, 0, w, h * LH_DAWN_H);
+    ctx.globalAlpha = 1;
   }
-  ctx.globalAlpha = 1;
 
-  // 3) Costa distante com um farolzinho piscando e barcos.
-  const farH = h * 0.05;
-  ctx.drawImage(lhFar(w, h, hue, dpr), 0, hz - farH + 1, w, farH);
+  // 2) Vida pequena: farolzinho distante piscando e luzes de barco.
   ctx.globalCompositeOperation = "lighter";
+  const farH = h * 0.05;
   const blink = Math.pow(Math.max(0, Math.sin(t * 1.3)), 8);
   light(ctx, glowSprite(hue - 10, 75, 40), w * 0.83, hz - farH * 0.55, 3 + 9 * blink, 0.2 + 0.7 * blink);
   for (const [bx, ph] of [[0.12, 0], [0.58, 2.1]]) {
@@ -1932,152 +2146,87 @@ export function lighthouse(f: Frame) {
     light(ctx, glowSprite(30, 70, 60), x, y + 5, 2.4, 0.25);
   }
 
-  // 4) Mar: corpo escuro, cristas em perspectiva e o brilho da lua e da lanterna.
-  ctx.globalCompositeOperation = "source-over";
-  const seaH = h - hz;
-  const sea = ctx.createLinearGradient(0, hz, 0, h);
-  sea.addColorStop(0, hsla(hue - 10, 32, 20 + 10 * clear, 1));
-  sea.addColorStop(0.05, hsla(hue, 40, 11 + 5 * clear, 1));
-  sea.addColorStop(0.4, hsla(hue + 5, 45, 6 + 2 * clear, 1));
-  sea.addColorStop(1, hsla(hue + 10, 50, 2.5, 1));
-  ctx.fillStyle = sea;
-  ctx.fillRect(0, hz, w, seaH);
-  ctx.globalCompositeOperation = "lighter";
-  ctx.globalAlpha = 0.16;
-  ctx.drawImage(glowSprite(hue, 72, 30), mx - w * 0.1, hz - seaH * 0.05, w * 0.2, seaH * 0.8);
-  ctx.globalAlpha = 1;
-  ctx.globalCompositeOperation = "source-over";
-  ctx.strokeStyle = hsla(hue + 10, 50, 2, 0.45);
-  for (let i = 0; i < 18; i++) {
-    const z = (i + 0.5) / 18;
-    const y = hz + seaH * Math.pow(z, 1.8);
-    const amp = (0.4 + z * 5) * (0.5 + 0.7 * energy);
-    const fr = TAU / (28 + z * 170);
-    ctx.lineWidth = 0.6 + z * 2.6;
-    ctx.setLineDash([20 + z * 120, 6 + z * 50]);
-    ctx.lineDashOffset = rand(i + 880) * 300 + t * (2 + z * 6) * (i % 2 ? 1 : -1);
-    ctx.beginPath();
-    for (let x = -12; x <= w + 12; x += 12) {
-      ctx.lineTo(x, y + Math.sin(x * fr + t * (0.5 + z * 0.5) + i * 1.9) * amp + Math.sin(x * fr * 2.3 - t * 0.8 + i) * amp * 0.4);
-    }
-    ctx.stroke();
-  }
-  ctx.setLineDash([]);
-  // Facho: os dois lados da lente giram devagar e sempre no mesmo ritmo (firmeza).
+  // 3) Facho: dois lados da lente girando sempre no mesmo ritmo (firmeza).
   const spin = (t * TAU) / 13 + 0.9;
   const beams = [0, 1].map((k) => {
     const a = spin + k * Math.PI;
     const s = Math.sin(a);
     const c = Math.cos(a);
     const reach = w * (0.75 + 0.75 * breath) * (0.9 + 0.25 * clear);
-    const L = reach * (0.28 + 0.72 * Math.abs(s)); // encurta em perspectiva, sem sumir
-    return { s, c, dir: s >= 0 ? 1 : -1, L, toward: Math.max(0, c) };
+    return { s, c, dir: s >= 0 ? 1 : -1, L: reach * (0.28 + 0.72 * Math.abs(s)), toward: Math.max(0, c) };
   });
-  ctx.globalCompositeOperation = "lighter";
+
+  // 4) Brilho vivo na água: só onde há luz (coluna da lua, da lanterna e sob o facho).
   ctx.fillStyle = hsla(hue - 5, 35, 82, 1);
   const lamp = 0.35 + 0.5 * breath;
-  const span = w * 1.4;
-  for (let i = 0; i < 42; i++) {
-    const z = (i + 0.5) / 42;
+  const shimmer = 0.6 + 0.4 * energy;
+  for (let i = 0; i < 30; i++) {
+    const z = (i + 0.5) / 30;
     const y0 = hz + seaH * Math.pow(z, 1.8);
+    if (y0 > h * 0.9) break;
     const sp = 5 + z * 75;
-    const mask = textMask(y0);
-    for (let j = 0; j < 10; j++) {
-      const r0 = rand(i * 13 + j + 500);
-      const x = ((((r0 * span + t * (3 + 7 * rand(i * 13 + j + 501)) * (j % 2 ? 1 : -1)) % span) + span) % span) - w * 0.2;
+    const mask = textMask(y0) * shimmer;
+    const th = 0.6 + z * 1.6;
+    // Coluna da lua.
+    for (let j = 0; j < 5; j++) {
+      const r0 = rand(i * 7 + j + 500);
+      const x = mx + (r0 - 0.5) * sp * 2.6 + Math.sin(t * (0.3 + r0 * 0.4) + i + j) * sp * 0.35;
       const dm = (x - mx) / sp;
-      let a = 0.035 + 0.9 * Math.exp(-dm * dm);
-      if (y0 > wl) {
-        const dl = (x - tx) / (sp * 0.5);
-        a += Math.exp(-dl * dl) * lamp * 0.7;
-      }
-      for (const b of beams) {
-        const db = (x - (tx + b.dir * b.L * 0.7)) / (b.L * 0.35 + 10);
-        a += Math.exp(-db * db) * 0.25 * Math.abs(b.s) * (0.5 + 0.5 * breath) * (1 - z);
-      }
-      a *= (0.5 + 0.5 * Math.sin(t * (1.3 + r0 * 2) + i * 1.3 + j * 2.1)) * (0.6 + 0.4 * energy) * mask;
+      const a = 0.9 * Math.exp(-dm * dm) * (0.5 + 0.5 * Math.sin(t * (1.3 + r0 * 2) + i * 1.3 + j * 2.1)) * mask;
       if (a < 0.02) continue;
-      const len = 2 + z * z * 34 * (0.5 + rand(i * 13 + j + 502));
+      const len = 2 + z * z * 34 * (0.5 + rand(i * 7 + j + 502));
       ctx.globalAlpha = Math.min(1, a);
-      ctx.fillRect(x - len / 2, y0 + Math.sin(x * 0.05 + t * 1.2 + i) * z * 3, len, 0.6 + z * 1.6);
+      ctx.fillRect(x - len / 2, y0 + Math.sin(x * 0.05 + t * 1.2 + i) * z * 3, len, th);
+    }
+    // Coluna da lanterna (só abaixo da pedra).
+    if (y0 > wl) {
+      for (let j = 0; j < 3; j++) {
+        const r0 = rand(i * 5 + j + 900);
+        const x = tx + (r0 - 0.5) * sp * 1.4 + Math.sin(t * 0.4 + i + j * 2) * sp * 0.2;
+        const dl = (x - tx) / (sp * 0.5);
+        const a = Math.exp(-dl * dl) * lamp * 0.7 * (0.5 + 0.5 * Math.sin(t * (1.1 + r0 * 2) + i * 2.3 + j)) * mask;
+        if (a < 0.02) continue;
+        const len = 2 + z * z * 30 * (0.5 + r0);
+        ctx.globalAlpha = Math.min(1, a);
+        ctx.fillRect(x - len / 2, y0, len, th);
+      }
+    }
+  }
+  // Luz do facho rebatendo no mar, perto do horizonte.
+  for (const b of beams) {
+    const bx = tx + b.dir * b.L * 0.7;
+    const sp = b.L * 0.35 + 10;
+    for (let j = 0; j < 8; j++) {
+      const r0 = rand(j + 950 + (b.dir > 0 ? 0 : 20));
+      const z = 0.04 + r0 * 0.3;
+      const y = hz + seaH * Math.pow(z, 1.8);
+      const x = bx + (rand(j + 970) - 0.5) * sp * 2;
+      const db = (x - bx) / sp;
+      const a = Math.exp(-db * db) * 0.3 * Math.abs(b.s) * (0.5 + 0.5 * breath) * (0.5 + 0.5 * Math.sin(t * 1.7 + j * 2.3)) * shimmer;
+      if (a < 0.02 || (x < x1 + 6 && y > hz + h * 0.04)) continue;
+      ctx.globalAlpha = Math.min(1, a);
+      ctx.fillRect(x - 4 - z * 8, y, 8 + z * 16, 0.6 + z * 1.6);
     }
   }
   ctx.globalAlpha = 1;
-  // Névoa baixa sobre o horizonte.
-  ctx.globalCompositeOperation = "source-over";
-  const mist = lhMist(w, h, hue, 700);
-  const mW = Math.round(w * 1.5);
-  const mo = -((t * 4) % mW);
-  ctx.globalAlpha = 0.4 * (1 - 0.45 * clear);
-  ctx.drawImage(mist, mo, hz - h * 0.12, mW, h * 0.2);
-  ctx.drawImage(mist, mo + mW, hz - h * 0.12, mW, h * 0.2);
-  ctx.globalAlpha = 1;
 
-  // 5) Os fachos de luz, volumétricos: halo, corpo, núcleo e o ar úmido que se acende dentro.
-  // O ar úmido = (facho × névoa), feito numa tela pequena e somado por cima.
-  const sc = 0.5;
-  const by0 = ly - h * 0.2;
-  const bH = h * 0.4;
-  const pw = Math.ceil(w * sc);
-  const ph = Math.ceil(bH * sc);
-  const cA = scratch("lhbeamA", pw, ph);
-  const cB = scratch("lhbeamB", pw, ph);
-  const ga = cA.getContext("2d")!;
-  const gb = cB.getContext("2d")!;
-  for (const g of [ga, gb]) {
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.globalCompositeOperation = "source-over";
-    g.globalAlpha = 1;
-    g.clearRect(0, 0, pw, ph);
-    g.setTransform(sc, 0, 0, sc, 0, -by0 * sc);
-  }
-  ga.globalCompositeOperation = "lighter";
-  ctx.globalCompositeOperation = "lighter";
+  // 5) Os fachos (imagem pronta esticada e espelhada; luz somada).
+  const beamImg = lhBeamSprite(hue);
   for (const b of beams) {
-    const ex = tx + b.dir * b.L;
-    const ey = ly + h * 0.012 * b.toward;
     const hwE = Math.min(h * 0.085, h * (0.03 + 0.022 * breath) * (1 + 1.3 * b.toward) * (0.55 + 0.45 * Math.abs(b.s)));
     const A = (0.2 + 0.2 * breath) * (0.6 + 0.4 * Math.abs(b.s)) * (b.c < 0 ? 0.7 : 1);
-    for (const [k, al] of [[1.9, 0.35], [1, 1], [0.35, 0.8]] as const) {
-      const shape = (g: CanvasRenderingContext2D, a0: number) => {
-        const gr = g.createLinearGradient(tx, ly, ex, ey);
-        gr.addColorStop(0, hsla(hue, 40, 88, Math.min(1, a0)));
-        gr.addColorStop(0.25, hsla(hue, 45, 80, Math.min(1, a0 * 0.55)));
-        gr.addColorStop(0.6, hsla(hue, 45, 70, Math.min(1, a0 * 0.14)));
-        gr.addColorStop(1, hsla(hue, 45, 70, 0));
-        g.fillStyle = gr;
-        g.beginPath();
-        g.moveTo(tx, ly - gw * 0.4 * k);
-        g.lineTo(ex, ey - hwE * k);
-        g.lineTo(ex, ey + hwE * k);
-        g.lineTo(tx, ly + gw * 0.4 * k);
-        g.closePath();
-        g.fill();
-      };
-      shape(ctx, A * al);
-      // O halo também vai, forte, para a máscara de névoa.
-      if (k === 1.9) shape(ga, A * 4);
-    }
+    const half = hwE * 1.9;
+    ctx.save();
+    ctx.translate(tx, ly);
+    ctx.transform(b.dir, (h * 0.012 * b.toward) / b.L, 0, 1, 0, 0);
+    ctx.globalAlpha = Math.min(1, A * 2.5);
+    ctx.drawImage(beamImg, 0, -half, b.L, half * 2);
+    ctx.restore();
   }
-  const bm = lhMist(w, h, hue, 900);
-  const bo = -((t * 9) % mW);
-  for (const oy of [ly - h * 0.14, ly - h * 0.06]) {
-    gb.drawImage(bm, bo, oy, mW, h * 0.2);
-    gb.drawImage(bm, bo + mW, oy, mW, h * 0.2);
-  }
-  ga.setTransform(1, 0, 0, 1, 0, 0);
-  ga.globalCompositeOperation = "destination-in";
-  ga.drawImage(cB, 0, 0);
-  ga.globalCompositeOperation = "source-over";
-  ctx.globalAlpha = 0.55 + 0.45 * breath;
-  ctx.drawImage(cA, 0, by0, w, bH);
-  ctx.globalAlpha = 1;
 
-  // 6) Ponta de pedra e torre.
+  // 6) Lanterna: vidro aceso, lente de Fresnel girando, caixilhos e a grade da varanda.
   ctx.globalCompositeOperation = "source-over";
-  ctx.drawImage(lhLand(w, h, hue, dpr), 0, h * LAND[0], w, h * (LAND[1] - LAND[0]));
-
-  // 7) Lanterna: vidro aceso, lente de Fresnel girando, caixilhos e a grade da varanda.
+  ctx.globalAlpha = 1;
   const front = beams[0].c > beams[1].c ? beams[0] : beams[1];
   const lensX = tx + front.s * gw * 0.75;
   const gl = ctx.createRadialGradient(lensX, ly, 0, tx, ly, gw * 1.3);
@@ -2097,35 +2246,28 @@ export function lighthouse(f: Frame) {
     ctx.fillRect(x - 1.1, gTop, 2.2, gBot - gTop);
   }
   ctx.fillRect(tx - gw, (gTop + gBot) / 2 - 0.6, gw * 2, 1.2);
-  // Grade da varanda (na frente do vidro).
+  // Grade da varanda (na frente do vidro), num caminho só.
   const rw = G.tw + w * 0.022;
   const rTop = tt - h * 0.028;
   ctx.strokeStyle = hsla(hue, 15, 6, 1);
-  ctx.lineWidth = 1.4;
+  ctx.lineWidth = 1.2;
   ctx.beginPath();
   ctx.moveTo(tx - rw, rTop);
   ctx.lineTo(tx + rw, rTop);
   ctx.moveTo(tx - rw, rTop + h * 0.011);
   ctx.lineTo(tx + rw, rTop + h * 0.011);
-  ctx.stroke();
-  ctx.lineWidth = 1;
-  ctx.beginPath();
   for (let k = 0; k <= 14; k++) {
     const x = tx + Math.sin(-Math.PI / 2 + (k / 14) * Math.PI) * rw;
     ctx.moveTo(x, rTop);
     ctx.lineTo(x, tt - h * 0.006);
   }
   ctx.stroke();
-  ctx.strokeStyle = hsla(hue, 40, 80, 0.25 + 0.25 * breath);
-  ctx.lineWidth = 0.8;
-  ctx.beginPath();
-  ctx.moveTo(tx - rw * 0.7, rTop - 0.5);
-  ctx.lineTo(tx + rw * 0.7, rTop - 0.5);
-  ctx.stroke();
+  ctx.fillStyle = hsla(hue, 40, 80, 0.25 + 0.25 * breath);
+  ctx.fillRect(tx - rw * 0.7, rTop - 1, rw * 1.4, 0.8);
   // Halo da lanterna e clarão quando o facho olha para nós.
   ctx.globalCompositeOperation = "lighter";
   light(ctx, glowSprite(hue, 80, 40), tx, ly, gw * (3.5 + 2.5 * breath), 0.35 + 0.35 * breath);
-  light(ctx, glowSprite(hue, 70, 45), tx, ly, w * (0.22 + 0.1 * breath), 0.12 + 0.1 * breath);
+  light(ctx, glowSprite(hue, 70, 45), tx, ly, w * (0.18 + 0.08 * breath), 0.12 + 0.1 * breath);
   for (const b of beams) {
     const g6 = Math.pow(b.toward, 6);
     if (g6 < 0.01) continue;
@@ -2135,31 +2277,31 @@ export function lighthouse(f: Frame) {
     ctx.globalAlpha = 1;
   }
 
-  // 8) Ondas quebrando na pedra: espuma que sobe e desce e borrifos de vez em quando.
+  // 7) Ondas quebrando na pedra: espuma que corre pela base e borrifos de vez em quando.
   ctx.globalCompositeOperation = "source-over";
-  const shore: [number, number, number][] = [];
-  for (let x = 2, i = 0; x <= x1; i++) {
-    shore.push([x, wl + 1, 0.6 + 0.7 * rand(i + 6050)]);
-    x += 7 + rand(i + 6060) * 15;
-  }
-  shore.push([x1 + 4, wl, 1.3], [w * 0.69, wl, 0.8], [w * 0.72, wl + 1, 1.1], [w * 0.775, wl, 0.7]);
-  shore.forEach(([x, y, sc], i) => {
-    // A onda corre ao longo da pedra (fase que anda com x), cada trecho com seu jeito.
-    const s = 0.5 + 0.5 * Math.sin(t * (0.75 + rand(i + 6000) * 0.25) - x * 0.013 + rand(i + 6001) * 1.5);
+  let i = 0;
+  for (let x = 2; x <= x1 + 40; i++) {
+    let sc = 0.6 + 0.7 * rand(i + 6050);
+    let px = x;
+    let py = wl + 1;
+    // Depois da ponta, a espuma contorna os rochedos.
+    if (x > x1) {
+      const spots = [[x1 + 4, 1.3], [w * 0.69, 0.8], [w * 0.72, 1.1], [w * 0.775, 0.7]];
+      const sp = spots[Math.min(3, Math.floor((x - x1) / 10))];
+      px = sp[0];
+      sc = sp[1];
+      py = wl;
+      x += 10;
+    } else x += 9 + rand(i + 6060) * 16;
+    const s = 0.5 + 0.5 * Math.sin(t * (0.75 + rand(i + 6000) * 0.25) - px * 0.013 + rand(i + 6001) * 1.5);
     const k = energy * s * s * sc;
-    const rx = (12 + 16 * k) * sc;
+    const rx = (14 + 16 * k) * sc;
     const ry = 1.5 + 4.5 * k;
-    ctx.globalAlpha = Math.min(1, 0.08 + 0.5 * k);
-    ctx.drawImage(spray, x - rx, y - ry * 1.5, rx * 2, ry * 2);
-    ctx.globalAlpha = 0.25 * k + 0.06;
-    ctx.drawImage(spray, x - rx * 1.6, y - 1, rx * 3.2, 4);
-  });
-  ctx.globalAlpha = 1;
-  ctx.strokeStyle = hsla(hue, 20, 85, 0.12 + 0.18 * energy);
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  for (let x = 0; x <= x1 + 4; x += 6) ctx.lineTo(x, wl + 2.5 + Math.sin(x * 0.15 + t * 1.5) * 0.8);
-  ctx.stroke();
+    ctx.globalAlpha = Math.min(1, 0.1 + 0.55 * k);
+    ctx.drawImage(spray, px - rx * 1.3, py - ry * 1.5, rx * 2.6, ry * 2.2);
+  }
+  ctx.globalAlpha = 0.12 + 0.18 * energy;
+  ctx.drawImage(spray, -w * 0.05, wl - 1, x1 + w * 0.1, 6);
   // Borrifos: estouram de tempos em tempos (mais fortes com o mar bravo).
   const burst = (x0: number, y0: number, scale: number, period: number, off: number, seed: number) => {
     const u = (t + off) % period;
@@ -2169,50 +2311,30 @@ export function lighthouse(f: Frame) {
     ctx.globalAlpha = Math.min(1, 0.35 * fade * pow);
     const pr = (10 + u * 22) * scale;
     ctx.drawImage(spray, x0 - pr, y0 - pr * 0.9 - u * 10 * scale, pr * 2, pr * 1.4);
-    for (let i = 0; i < 20; i++) {
-      const an = -Math.PI / 2 + (rand(seed + i) - 0.5) * 1.6;
-      const v = (35 + rand(seed + i + 50) * 60) * scale * (0.6 + 0.6 * energy);
+    ctx.globalAlpha = Math.min(1, fade * fade * 0.7 * pow);
+    for (let n = 0; n < 14; n++) {
+      const an = -Math.PI / 2 + (rand(seed + n) - 0.5) * 1.6;
+      const v = (35 + rand(seed + n + 50) * 60) * scale * (0.6 + 0.6 * energy);
       const px = x0 + Math.cos(an) * v * u;
       const py = y0 + Math.sin(an) * v * u + 45 * scale * u * u;
-      const r = (1.2 + rand(seed + i + 90) * 2.2 + u * 2) * scale;
-      ctx.globalAlpha = Math.min(1, fade * fade * 0.7 * pow);
+      const r = (1.2 + rand(seed + n + 90) * 2.2 + u * 2) * scale;
       ctx.drawImage(spray, px - r, py - r, r * 2, r * 2);
     }
   };
   burst(x1, wl - 2, 0.8, 6.5, 0, 6100);
   burst(w * 0.72, wl - 4, 0.6, 7.3, 2.4, 6200);
   burst(w * 0.12, wl - 2, 0.6, 8.1, 4.1, 6300);
-
-  // 9) Pedras da frente, com borrifos grandes atrás delas (perto da câmera).
-  burst(w * 0.36, h * 0.955, 1.4, 7.7, 1.2, 6400);
-  burst(w * 0.84, h * 0.955, 1.3, 9.2, 5.3, 6500);
-  ctx.globalAlpha = 1;
-  ctx.drawImage(lhFore(w, h, hue, dpr), 0, h * FORE, w, h * (1 - FORE));
+  // Pedras da frente: borrifo grande subindo por trás delas e uma onda passando no meio.
+  burst(w * 0.36, h * 0.93, 1.3, 7.7, 1.2, 6400);
+  burst(w * 0.84, h * 0.93, 1.2, 9.2, 5.3, 6500);
   ctx.globalCompositeOperation = "lighter";
-  for (let i = 0; i < 9; i++) {
-    const x = w * (0.42 + i * 0.05);
-    const s = 0.5 + 0.5 * Math.sin(t * 0.9 + i * 0.7);
+  for (let n = 0; n < 5; n++) {
+    const x = w * (0.44 + n * 0.08);
+    const s = 0.5 + 0.5 * Math.sin(t * 0.9 + n * 1.3);
     ctx.globalAlpha = 0.04 + 0.1 * s * energy;
-    ctx.drawImage(spray, x - 22, h * 0.965 - 4 * s, 44, 10);
+    ctx.drawImage(spray, x - 30, h * 0.965 - 4 * s, 60, 10);
   }
   ctx.globalAlpha = 1;
-
-  // 10) Névoa rente à água na frente e escurecimento suave onde fica o texto.
   ctx.globalCompositeOperation = "source-over";
-  ctx.globalAlpha = 0.18 * (1 - 0.5 * clear);
-  ctx.drawImage(mist, mo * 0.5 - mW * 0.1, wl - h * 0.07, mW, h * 0.13);
-  ctx.globalAlpha = 1;
-  const top = ctx.createLinearGradient(0, 0, 0, h * 0.14);
-  top.addColorStop(0, "rgba(0,0,0,0.35)");
-  top.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.fillStyle = top;
-  ctx.fillRect(0, 0, w, h * 0.14);
-  const band = ctx.createLinearGradient(0, h * 0.73, 0, h * 0.94);
-  band.addColorStop(0, "rgba(0,0,0,0)");
-  band.addColorStop(0.4, "rgba(0,0,0,0.22)");
-  band.addColorStop(0.7, "rgba(0,0,0,0.22)");
-  band.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.fillStyle = band;
-  ctx.fillRect(0, h * 0.73, w, h * 0.21);
   ctx.restore();
 }

@@ -10,6 +10,7 @@ import { formatClock, useTimer } from "../hooks/useTimer";
 import { useZiguiSession } from "../hooks/useZiguiSession";
 import PulseCanvas from "../pulse/PulseCanvas";
 import { breathLevel, cycleLength, phaseAt, totalSeconds } from "../pulse/rhythms";
+import { useSoundscape } from "../pulse/sound/useSoundscape";
 import { VISUALS } from "../pulse/visuals";
 import { GIFT_PARAM } from "../share";
 import { DEFAULT_PULSE_STATE, parseState, pathFor, stateConfig, type StateConfig } from "../zigui";
@@ -77,6 +78,12 @@ function PulseRun({ config, again, gift = false }: { config: StateConfig; again:
     lastPhase.current = phaseIndex;
   }, [phaseIndex, phase.to, timer.running]);
 
+  // Som ambiente desta situação: começa sozinho e acompanha a respiração.
+  const sound = useSoundscape({
+    stateId: config.id, t, total, breathAt, phaseIndex, phaseTo: phase.to,
+    running: timer.running, ended: stage === "checkin",
+  });
+
   /** Abre "Enviar". Durante o Pulso, pausa enquanto a janela está aberta e retoma ao fechar. */
   function share() {
     tap(8);
@@ -106,6 +113,7 @@ function PulseRun({ config, again, gift = false }: { config: StateConfig; again:
       title={config.label}
       onExit={end}
       onShare={share}
+      sound={sound}
       immersive
       background={
         <PulseCanvas
@@ -130,6 +138,9 @@ function PulseRun({ config, again, gift = false }: { config: StateConfig; again:
       </div>
 
       <div className="pulse__space" />
+      {sound.blocked && (
+        <button className="sound-pill" onClick={sound.unlock}>🔊 Toque para ouvir</button>
+      )}
 
       <p className={`pulse__cue ${phase.to > 0.5 ? "is-in" : "is-out"}`} aria-live="polite">
         {timer.running ? phase.cue : "Pausado"}

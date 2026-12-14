@@ -877,152 +877,582 @@ function paintReeds(g: G, W: number, H: number) {
 }
 
 // =====================================================================================
-/** Carinho — Abraço: um coração de vidro quente que pulsa, envolvido por dois braços de luz. */
-export function embrace(f: Frame) {
-  const { ctx, w, h, t, breath, hue } = f;
-  const hq = qh(hue);
-  const cx = w / 2;
-  const cy = h * 0.42;
-  const m = Math.min(w, h * 0.8);
-  blit(f, layer(f, `emb-bg|${hq}`, (g, W, H) => paintWarmRoom(g, W, H, hq)));
+/** Carinho: frases gentis, uma por balão (sem repetir numa sessão). */
+const KIND = [
+  "Você é especial",
+  "Adoro você",
+  "Te admiro muito",
+  "Você me inspira",
+  "Tenha um dia iluminado",
+  "Você faz a diferença",
+  "Que bom que você existe",
+  "Você é luz",
+  "Orgulho de você",
+  "Você merece carinho",
+];
 
-  // Luzes grandes fora de foco passando devagar.
+const BALLOON_FONT = '"Nunito Variable", Nunito, ui-rounded, "Segoe UI", system-ui, sans-serif';
+
+/** Começos de cada inspiração (quando a respiração sai do vazio), a partir de f.breathAt. */
+let cycleMemo: { key: string; starts: number[]; period: number } | null = null;
+function breathCycles(f: Frame) {
+  const key = `${f.total}|${f.breathAt(0.37).toFixed(5)}|${f.breathAt(1.91).toFixed(5)}|${f.breathAt(5.3).toFixed(5)}`;
+  if (cycleMemo && cycleMemo.key === key) return cycleMemo;
+  const dt = 0.05;
+  const end = f.total + 30;
+  const starts: number[] = [];
+  let prev = f.breathAt(0);
+  for (let t = 0; t < end; t += dt) {
+    const b = f.breathAt(t + dt);
+    if (prev <= 0.015 && b > prev + 1e-5 && (!starts.length || t - starts[starts.length - 1] > 1.5)) starts.push(t);
+    prev = b;
+  }
+  let period = 8;
+  if (starts.length >= 2) period = Math.max(3, Math.min(20, starts[1] - starts[0]));
+  if (!starts.length) for (let t = 0; t < end; t += period) starts.push(t);
+  cycleMemo = { key, starts, period };
+  return cycleMemo;
+}
+
+/** Contorno do balão (mais largo em cima, afinando até o nó). */
+function balloonPath(R: number, cx: number, cy: number) {
+  const p = new Path2D();
+  for (let i = 0; i <= 96; i++) {
+    const a = (i / 96) * TAU;
+    const sy = -Math.cos(a);
+    let x = Math.sin(a) * R * 0.92;
+    const y = sy * R * 1.06;
+    if (sy > 0) x *= 1 - 0.36 * sy ** 2.2;
+    else x *= 1 + 0.03 * sy;
+    if (i) p.lineTo(cx + x, cy + y);
+    else p.moveTo(cx + x, cy + y);
+  }
+  p.closePath();
+  return p;
+}
+
+function wrapWords(g: G, text: string, maxW: number): string[] {
+  const words = text.split(" ");
+  const lines: string[] = [];
+  let cur = "";
+  for (const wd of words) {
+    const tryL = cur ? `${cur} ${wd}` : wd;
+    if (cur && g.measureText(tryL).width > maxW) {
+      lines.push(cur);
+      cur = wd;
+    } else cur = tryL;
+  }
+  if (cur) lines.push(cur);
+  return lines;
+}
+
+/** Balão de látex: brilho especular, luz atravessando (contraluz), borda escura, nó e a frase impressa. */
+function balloonSprite(hb: number, text: string, blur: boolean): HTMLCanvasElement {
+  const fontsReady = typeof document !== "undefined" && (document as Document).fonts?.status === "loaded";
+  return sprite(`balloon|${hb}|${text}|${blur}|${fontsReady}`, 340, 400, (g, W) => {
+    const R = 150;
+    const cx = W / 2;
+    const cy = 172;
+    const path = balloonPath(R, cx, cy);
+    if (blur) g.filter = "blur(4px)";
+    // corpo: luz de cima/esquerda, borda mais escura
+    const body = g.createRadialGradient(cx - R * 0.35, cy - R * 0.45, R * 0.05, cx, cy, R * 1.15);
+    body.addColorStop(0, hsla(hb + 4, 95, 68, 1));
+    body.addColorStop(0.35, hsla(hb, 92, 50, 1));
+    body.addColorStop(0.8, hsla(hb - 4, 90, 34, 1));
+    body.addColorStop(1, hsla(hb - 8, 85, 20, 1));
+    g.fillStyle = body;
+    g.fill(path);
+    g.save();
+    g.clip(path);
+    // luz do sol atravessando o látex (contraluz), embaixo à direita
+    g.globalCompositeOperation = "lighter";
+    const sss = g.createRadialGradient(cx + R * 0.25, cy + R * 0.45, 0, cx + R * 0.25, cy + R * 0.45, R * 0.8);
+    sss.addColorStop(0, hsla(hb + 15, 100, 62, 0.5));
+    sss.addColorStop(1, hsla(hb + 15, 100, 55, 0));
+    g.fillStyle = sss;
+    g.fillRect(0, 0, W, 400);
+    // borda acesa do lado do sol
+    if (!blur) g.filter = "blur(3px)";
+    const rim = g.createLinearGradient(cx - R, cy - R, cx + R, cy + R);
+    rim.addColorStop(0, hsla(hb + 20, 100, 80, 0));
+    rim.addColorStop(0.55, hsla(hb + 20, 100, 80, 0));
+    rim.addColorStop(1, hsla(hb + 25, 100, 82, 0.75));
+    g.strokeStyle = rim;
+    g.lineWidth = R * 0.09;
+    g.stroke(path);
+    // reflexo grande e macio + brilho pequeno e forte (látex)
+    g.filter = blur ? "blur(7px)" : "blur(5px)";
+    g.save();
+    g.translate(cx - R * 0.42, cy - R * 0.52);
+    g.rotate(-0.6);
+    g.scale(1, 0.6);
+    const sp = g.createRadialGradient(0, 0, 0, 0, 0, R * 0.32);
+    sp.addColorStop(0, "rgba(255,255,255,0.55)");
+    sp.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = sp;
+    g.beginPath();
+    g.arc(0, 0, R * 0.32, 0, TAU);
+    g.fill();
+    g.restore();
+    g.filter = blur ? "blur(4px)" : "blur(1.2px)";
+    g.fillStyle = "rgba(255,255,255,0.92)";
+    g.save();
+    g.translate(cx - R * 0.47, cy - R * 0.58);
+    g.rotate(-0.6);
+    g.scale(1, 0.5);
+    g.beginPath();
+    g.arc(0, 0, R * 0.09, 0, TAU);
+    g.fill();
+    g.restore();
+    // reflexo de "janela" fraco do outro lado
+    g.filter = blur ? "blur(5px)" : "blur(2px)";
+    g.strokeStyle = "rgba(255,255,255,0.2)";
+    g.lineWidth = R * 0.05;
+    g.beginPath();
+    g.arc(cx - R * 0.05, cy - R * 0.02, R * 0.78, -0.2, 0.55);
+    g.stroke();
+    g.restore();
+    g.filter = blur ? "blur(4px)" : "none";
+    g.globalCompositeOperation = "source-over";
+    // nó
+    const ky = cy + R * 1.06;
+    g.fillStyle = hsla(hb - 6, 75, 34, 1);
+    g.beginPath();
+    g.moveTo(cx - 3, ky - 3);
+    g.lineTo(cx + 3, ky - 3);
+    g.lineTo(cx + 9, ky + 12);
+    g.quadraticCurveTo(cx, ky + 16, cx - 9, ky + 12);
+    g.closePath();
+    g.fill();
+    g.fillStyle = hsla(hb + 10, 80, 60, 0.6);
+    g.fillRect(cx - 1, ky + 1, 2, 9);
+    // a frase, impressa no balão
+    if (text) {
+      let size = 40;
+      g.font = `800 ${size}px ${BALLOON_FONT}`;
+      let lines = wrapWords(g, text, R * 1.3);
+      while (size > 26 && (lines.length > 3 || lines.some((l) => g.measureText(l).width > R * 1.42))) {
+        size -= 2;
+        g.font = `800 ${size}px ${BALLOON_FONT}`;
+        lines = wrapWords(g, text, R * 1.3);
+      }
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      const lh = size * 1.12;
+      const y0 = cy - R * 0.06 - ((lines.length - 1) * lh) / 2;
+      g.lineJoin = "round";
+      lines.forEach((l, i) => {
+        const y = y0 + i * lh;
+        g.strokeStyle = hsla(hb - 10, 80, 18, 0.55);
+        g.lineWidth = size * 0.2;
+        g.strokeText(l, cx, y + 1.5);
+        g.fillStyle = "rgba(255,255,255,0.97)";
+        g.fillText(l, cx, y);
+      });
+      // o brilho do látex passa por cima da tinta
+      g.save();
+      g.clip(path);
+      g.globalCompositeOperation = "lighter";
+      g.filter = "blur(5px)";
+      g.fillStyle = "rgba(255,255,255,0.12)";
+      g.beginPath();
+      g.ellipse(cx - R * 0.4, cy - R * 0.5, R * 0.3, R * 0.17, -0.6, 0, TAU);
+      g.fill();
+      g.restore();
+    }
+    g.filter = "none";
+    g.globalCompositeOperation = "source-over";
+  });
+}
+
+/** Céu de sonho: fim de tarde suave, sol baixo atrás de um mar de nuvens, nuvens rosadas. */
+function paintDreamSky(g: G, W: number, H: number, hq: number) {
+  const sky = g.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, hsla(hq - 30, 28, 12, 1));
+  sky.addColorStop(0.2, hsla(hq - 20, 30, 22, 1));
+  sky.addColorStop(0.45, hsla(hq - 8, 34, 36, 1));
+  sky.addColorStop(0.66, hsla(hq + 4, 50, 54, 1));
+  sky.addColorStop(0.75, hsla(hq, 36, 34, 1));
+  sky.addColorStop(1, hsla(hq - 10, 35, 10, 1));
+  g.fillStyle = sky;
+  g.fillRect(0, 0, W, H);
+  const sx = W * 0.62;
+  const sy = H * 0.66;
+  const sg = g.createRadialGradient(sx, sy, 0, sx, sy, H * 0.5);
+  sg.addColorStop(0, hsla(hq + 15, 100, 80, 0.5));
+  sg.addColorStop(0.3, hsla(hq + 8, 100, 64, 0.18));
+  sg.addColorStop(1, hsla(hq + 10, 90, 55, 0));
+  g.fillStyle = sg;
+  g.fillRect(0, 0, W, H);
+  // nuvens altas, iluminadas por baixo
+  const clouds: [number, number, number, number, number][] = [
+    [0.22, 0.2, 1.1, 0.07, 21],
+    [0.8, 0.3, 1.0, 0.065, 22],
+    [0.35, 0.42, 1.3, 0.055, 23],
+    [0.85, 0.52, 0.9, 0.05, 24],
+  ];
+  for (const [cx, cy, cwk, chk, seed] of clouds) {
+    const cw = W * cwk;
+    const ch = H * chk;
+    g.globalAlpha = 1;
+    g.drawImage(puff(`dream|${hq}|${seed}|${Math.round(W)}`, cw, ch, seed, hsla(hq - 20, 35, 22 + cy * 30, 0.9), hsla(hq + 15, 90, 66 + cy * 15, 0.95), true, 0.9), W * cx - cw / 2, H * cy - ch / 2);
+  }
+  g.globalAlpha = 1;
+  // mar de nuvens embaixo (topo aceso pelo sol, base em sombra: a faixa do texto fica escura)
+  for (let i = 0; i < 4; i++) {
+    const y = H * (0.68 + i * 0.07);
+    const cw = W * 1.6;
+    const ch = H * (0.16 + i * 0.03);
+    const top = hsla(hq + 18, 80, 70 - i * 14, 1);
+    const bot = hsla(hq - 12, 35, 14 - i * 2, 1);
+    g.drawImage(puff(`dsea|${hq}|${i}|${Math.round(W)}`, cw, ch, 40 + i, top, bot, false, 0.6), -W * 0.3 + (rand(i + 7) - 0.5) * W * 0.3, y - ch * 0.35);
+  }
+  const shade = g.createLinearGradient(0, H * 0.74, 0, H);
+  shade.addColorStop(0, hsla(hq - 10, 40, 6, 0));
+  shade.addColorStop(0.3, hsla(hq - 10, 40, 6, 0.55));
+  shade.addColorStop(1, hsla(hq - 10, 40, 4, 0.8));
+  g.fillStyle = shade;
+  g.fillRect(0, H * 0.74, W, H * 0.26);
+}
+
+/** Cor do balão: vívida e contrastando com o céu (complementar/tríade da cor escolhida), variando a cada um. */
+function balloonHue(hq: number, n: number) {
+  const offs = [180, 125, 235, 155, 205, 100, 260];
+  const k = ((n % offs.length) + offs.length) % offs.length;
+  return (Math.round((hq + offs[k]) / 6) * 6) % 360;
+}
+
+/** Barbante fino e cacheado que sai do nó e balança. */
+function balloonString(ctx: G, x: number, y: number, len: number, t: number, seed: number, alpha: number) {
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  const N = 22;
+  for (let i = 1; i <= N; i++) {
+    const s = i / N;
+    const curl = Math.sin(s * 14 + seed) * 3.5 * s;
+    const sway = Math.sin(t * 0.9 + seed - s * 2.5) * len * 0.08 * s;
+    ctx.lineTo(x + curl + sway, y + s * len);
+  }
+  ctx.strokeStyle = `rgba(255,245,235,${alpha})`;
+  ctx.lineWidth = 1.1;
+  ctx.stroke();
+}
+
+/** Carinho — Balões: a cada inspiração sobe um balão com uma frase carinhosa. */
+export function hug(f: Frame) {
+  const { ctx, w, h, t, breath, hue, progress } = f;
+  const hq = qh(hue);
+  const warm = ease(clamp01(progress * 1.15));
+  blit(f, layer(f, `dream-bg|${hq}`, (g, W, H) => paintDreamSky(g, W, H, hq)));
+
+  // Sol que respira atrás do mar de nuvens.
   ctx.globalCompositeOperation = "lighter";
-  for (let i = 0; i < 9; i++) {
-    const d = 0.4 + rand(i + 60) * 0.6;
-    const x = (rand(i + 61) * w * 1.3 + t * 3 * d) % (w * 1.3) - w * 0.15;
-    const y = h * (0.15 + rand(i + 62) * 0.6) + Math.sin(t * 0.2 + i) * 10;
-    const r = 14 + d * 30;
-    const a = (0.05 + 0.06 * breath) * (0.6 + 0.4 * Math.sin(t * 0.3 + i));
-    ctx.globalAlpha = a;
-    ctx.drawImage(bokehDisc(hq + (rand(i + 63) - 0.5) * 60, 65, 70), x - r, y - r, r * 2, r * 2);
+  light(ctx, glowSprite(hq + 12, 60, 100), w * 0.62, h * 0.66, w * (0.55 + 0.1 * breath + 0.15 * warm), 0.08 + 0.08 * breath + 0.1 * warm);
+  ctx.globalCompositeOperation = "source-over";
+
+  // Balõezinhos bem longe, subindo devagar (profundidade).
+  for (let i = 0; i < 5; i++) {
+    const life = (t * (0.018 + rand(i + 300) * 0.01) + rand(i + 301)) % 1;
+    const x = w * (0.08 + rand(i + 302) * 0.84) + Math.sin(t * 0.4 + i) * 6;
+    const y = h * (0.72 - life * 0.55);
+    const s = 16 + rand(i + 303) * 12;
+    ctx.globalAlpha = Math.sin(life * Math.PI) * 0.55;
+    ctx.drawImage(balloonSprite(balloonHue(hq, i + 3), "", true), x - s / 2, y - s * 0.55, s, s * 1.18);
   }
   ctx.globalAlpha = 1;
 
-  // Calor em volta do coração.
-  light(ctx, glowSprite(hq, 55, 85), cx, cy, m * (0.45 + 0.12 * breath), 0.3 + 0.15 * breath);
+  // Os balões com frases: um novo por respiração.
+  const { starts, period } = breathCycles(f);
+  const P = period;
+  const first = starts[0] ?? 0;
+  type B = { n: number; age: number };
+  const list: B[] = [];
+  for (let n = -2; n < starts.length; n++) {
+    const t0 = n < 0 ? first + n * P : starts[n];
+    const age = t - t0;
+    if (age < 0 || age > P * 2.55) continue;
+    list.push({ n, age });
+  }
+  list.sort((a, b) => b.age - a.age); // os mais velhos (longe) primeiro
+  const big = Math.min(w * 0.5, h * 0.27);
+  for (const { n, age } of list) {
+    const u = age / P;
+    const side = n % 2 ? 1 : -1;
+    const seed = n * 7.31 + 3;
+    let x: number;
+    let y: number;
+    let sc: number;
+    let a = 1;
+    let z = 0;
+    if (u < 1) {
+      // sobe de baixo até o meio durante a inspiração e fica balançando
+      const k = ease(clamp01(u / 0.55));
+      y = lerp(h * 1.25, h * 0.44, k);
+      x = w * 0.5 + side * w * 0.07 + Math.sin(age * 0.8 + seed) * w * 0.012;
+      sc = 1;
+    } else {
+      // vai subindo para longe, menor, para um lado, e some antes do topo
+      z = clamp01((u - 1) / 1.5);
+      const k = 1 - (1 - z) ** 2;
+      y = lerp(h * 0.44, h * 0.17, k);
+      x = w * 0.5 + side * w * 0.07 + side * w * 0.2 * k + Math.sin(age * 0.8 + seed) * w * 0.012;
+      sc = lerp(1, 0.42, k);
+      a = 1 - clamp01((z - 0.6) / 0.4);
+    }
+    y += Math.sin(age * 1.1 + seed) * h * 0.006 - breath * h * 0.006 * (1 - z);
+    if (a <= 0.01) continue;
+    const bw = big * sc;
+    const bh = bw * (400 / 340);
+    const hb = balloonHue(hq, n);
+    const text = KIND[(((n + 2) % KIND.length) + KIND.length) % KIND.length];
+    // a frase só aparece fora da faixa do texto de baixo (78–90%)
+    const showText = clamp01((h * 0.72 - y) / (h * 0.08));
+    const rot = Math.sin(age * 0.6 + seed) * 0.06;
+    const knotY = (172 + 150 * 1.06 + 14) / 340 * bw;
+    // barbante (desenhado antes, sai do nó)
+    const kl = knotY - bw * 0.5;
+    balloonString(ctx, x - Math.sin(rot) * kl, y + Math.cos(rot) * kl, bh * 0.9 * (0.6 + 0.4 * (1 - z)), t, seed, 0.45 * a);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    const drawB = (spr: HTMLCanvasElement, al: number) => {
+      if (al <= 0.01) return;
+      ctx.globalAlpha = al;
+      ctx.drawImage(spr, -bw / 2, -bw * 0.5, bw, bh);
+    };
+    const blurK = clamp01(z * 1.6);
+    if (showText > 0.01) {
+      drawB(balloonSprite(hb, "", blurK > 0.5), a * (1 - showText));
+      drawB(balloonSprite(hb, text, false), a * showText * (1 - blurK));
+      drawB(balloonSprite(hb, text, true), a * showText * blurK);
+    } else drawB(balloonSprite(hb, "", false), a);
+    ctx.restore();
+    ctx.globalAlpha = 1;
+    // brilho do sol na borda do balão (respira)
+    ctx.globalCompositeOperation = "lighter";
+    light(ctx, glowSprite(hb + 5, 55, 95), x + bw * 0.1, y + bw * 0.05, bw * 0.7, (0.04 + 0.05 * breath + 0.03 * warm) * a);
+    ctx.globalCompositeOperation = "source-over";
+  }
 
-  // Coração com volume (imagem pronta, só muda de tamanho).
-  const beat = Math.max(0, Math.sin(t * Math.PI * 2 * 0.9)) ** 8; // batida suave
-  const s = m * (0.012 + 0.0036 * breath) * (1 + 0.018 * beat);
+  // Poeira de luz no ar.
+  ctx.globalCompositeOperation = "lighter";
+  for (let i = 0; i < 34; i++) {
+    const life = (t * (0.01 + rand(i + 700) * 0.02) + rand(i + 701)) % 1;
+    const x = rand(i + 702) * w + Math.sin(t * 0.3 + i * 1.7) * 14;
+    const y = h * (0.74 - life * 0.6);
+    const tw = 0.6 + 0.4 * Math.sin(t * (1 + rand(i + 703) * 2) + i);
+    light(ctx, glowSprite(hq + 25, 78, 100), x, y, 1.5 + rand(i + 704) * 2.5, Math.sin(life * Math.PI) * tw * (0.35 + 0.25 * breath));
+  }
+  // Algumas luzes grandes desfocadas.
+  for (let i = 0; i < 5; i++) {
+    const x = w * (0.05 + rand(i + 720) * 0.9) + Math.sin(t * 0.15 + i * 2) * 20;
+    const y = h * (0.2 + rand(i + 721) * 0.5);
+    const r = 16 + rand(i + 722) * 26;
+    ctx.globalAlpha = (0.04 + 0.03 * breath) * (0.6 + 0.4 * Math.sin(t * 0.4 + i));
+    ctx.drawImage(bokehDisc(hq + 20, 66, 85), x - r, y - r, r * 2, r * 2);
+  }
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = "source-over";
+  topShade(f, 0.3);
+}
+
+// =====================================================================================
+/** Te amo — Coração: um coração de vidro que bate devagar, velas desfocadas, pétalas de rosa e um halo de brilhos. */
+export function heart(f: Frame) {
+  const { ctx, w, h, t, breath, hue, progress } = f;
+  const hq = qh(hue);
+  const love = ease(clamp01(progress * 1.1));
+  const m = Math.min(w, h * 0.8);
+  const cx = w / 2;
+  const bob = Math.sin(t * 0.55) * m * 0.008;
+  const cy = h * 0.42 + bob;
+  const surf = h * 0.42 + m * 0.012 * 19.5; // superfície de vidro escuro onde o coração se reflete
+  blit(f, layer(f, `love-bg|${hq}`, (g, W, H) => paintLoveRoom(g, W, H, hq, surf)));
+
+  // Batida "tum-tum" (devagar, como coração em repouso).
+  const per = 1.05;
+  const ph = (t / per) % 1;
+  const beat = Math.exp(-(((ph - 0.05) / 0.05) ** 2)) + 0.6 * Math.exp(-(((ph - 0.24) / 0.055) ** 2));
+
+  // Luzes grandes fora de foco passando devagar ao fundo.
+  ctx.globalCompositeOperation = "lighter";
+  for (let i = 0; i < 8; i++) {
+    const d = 0.4 + rand(i + 60) * 0.6;
+    const x = ((rand(i + 61) * w * 1.3 + t * 3 * d) % (w * 1.3)) - w * 0.15;
+    const y = h * (0.14 + rand(i + 62) * 0.36) + Math.sin(t * 0.2 + i) * 10;
+    const r = 16 + d * 30;
+    ctx.globalAlpha = (0.05 + 0.05 * breath + 0.04 * love) * (0.6 + 0.4 * Math.sin(t * 0.3 + i));
+    ctx.drawImage(bokehDisc(hq + 15 + (rand(i + 63) - 0.5) * 40, 62, 75), x - r, y - r, r * 2, r * 2);
+  }
+  ctx.globalAlpha = 1;
+
+  // Calor em volta do coração (cresce com a respiração e com o tempo).
+  light(ctx, glowSprite(hq, 50, 85), cx, cy, m * (0.62 + 0.14 * breath + 0.1 * love), 0.22 + 0.14 * breath + 0.14 * love);
+  light(ctx, glowSprite(hq + 12, 62, 95), cx, cy, m * (0.34 + 0.06 * breath), 0.22 + 0.18 * breath + 0.1 * beat);
+
+  const s = m * (0.0115 + 0.0032 * breath) * (1 + 0.03 * beat);
+
+  // Ondas de amor: contornos de coração que saem a cada batida.
+  ctx.lineJoin = "round";
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, w, surf);
+  ctx.clip();
+  for (let k = 0; k < 3; k++) {
+    const age = ph + k;
+    const u = s * (1.04 + age * 0.22);
+    const a = (1 - age / 3) ** 2 * (0.1 + 0.1 * love + 0.06 * breath);
+    if (a < 0.01) continue;
+    const p = heartPath(u, cx, cy);
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = hsla(hq + 10, 90, 60, a * 0.4);
+    ctx.stroke(p);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = hsla(hq + 25, 100, 80, a);
+    ctx.stroke(p);
+  }
+  ctx.restore();
+
+  // Reflexo do coração na superfície (de cabeça para baixo, sumindo).
   ctx.globalCompositeOperation = "source-over";
   const hs = heartSprite(hq);
-  ctx.drawImage(hs, cx - 20 * s, cy - 0.47 * 40 * s, 40 * s, 40 * s);
-  // luz de dentro, mais forte ao inspirar
-  ctx.globalCompositeOperation = "lighter";
-  light(ctx, glowSprite(hq + 15, 70, 95), cx + s, cy + s * 2, s * (9 + 4 * breath), 0.12 + 0.3 * breath + 0.15 * beat);
+  const refl = heartReflection(hq);
+  const hw = 40 * s;
+  const gapY = surf - (cy + 17 * s);
+  ctx.globalAlpha = 0.4 + 0.2 * breath;
+  ctx.drawImage(refl, cx - hw / 2, surf + gapY * 0.7 - 3 * s, hw, hw * 0.75);
+  ctx.globalAlpha = 1;
 
-  // Braços de luz: vêm de baixo, contornam o coração e as mãos se fecham por cima dele ao inspirar.
-  const R = m * 0.36;
-  for (const side of [-1, 1]) arm(ctx, cx, cy, R, side, breath, hq, t, breath, m);
+  // O coração.
+  ctx.drawImage(hs, cx - hw / 2, cy - 0.47 * hw, hw, hw);
   ctx.globalCompositeOperation = "lighter";
+  light(ctx, glowSprite(hq + 15, 70, 95), cx + s, cy + s * 2, s * (9 + 4 * breath), 0.1 + 0.25 * breath + 0.22 * beat + 0.1 * love);
 
-  // Coraçõezinhos subindo (os de perto, maiores e desfocados).
-  for (let i = 0; i < 14; i++) {
-    const life = (t * (0.05 + rand(i) * 0.04) + rand(i + 1)) % 1;
+  // Halo de brilhos em volta (vai ficando mais cheio).
+  const nS = Math.round(26 + 30 * love);
+  for (let i = 0; i < nS; i++) {
+    const a = (i / nS) * TAU + t * 0.07 * (i % 2 ? 1 : -0.7) + rand(i + 40) * 0.3;
+    const rr = s * (24 + rand(i + 41) * 6 + 2 * breath);
+    const x = cx + Math.cos(a) * rr;
+    const y = cy - s * 2 + Math.sin(a) * rr * 0.86;
+    const tw = Math.max(0, Math.sin(t * (1.2 + rand(i + 42) * 1.8) + i * 2.1)) ** 3;
+    const al = (0.25 + 0.75 * tw) * (0.35 + 0.35 * breath + 0.3 * love);
+    if (i % 5 === 0) {
+      const g = sparkleSprite(hq + 25);
+      const r = (5 + tw * 7) * (0.8 + 0.4 * rand(i + 43));
+      ctx.globalAlpha = Math.min(1, al);
+      ctx.drawImage(g, x - r, y - r, r * 2, r * 2);
+      ctx.globalAlpha = 1;
+    } else light(ctx, glowSprite(hq + 25, 80, 100), x, y, 1.6 + rand(i + 44) * 2.4, al);
+  }
+
+  // Velas acesas sobre a mesa (chama viva, cera iluminada, reflexo) e duas bem perto, desfocadas.
+  const candles: [number, number, number][] = [
+    [0.13, 0.95, 0.055],
+    [0.27, 0.62, 0.02],
+    [0.74, 0.7, 0.028],
+    [0.88, 1.05, 0.065],
+  ];
+  for (let i = 0; i < candles.length; i++) {
+    const [fx, sc, dy] = candles[i];
+    const x = w * fx;
+    const base = surf + h * dy;
+    const ch = h * 0.075 * sc;
+    const cw = ch * 0.42;
+    const fl = 0.85 + 0.1 * Math.sin(t * 7.3 + i * 3) + 0.05 * Math.sin(t * 13.1 + i);
+    const top = base - ch;
+    // reflexo da vela e da chama na mesa
+    ctx.globalCompositeOperation = "source-over";
+    ctx.globalAlpha = 0.22;
+    ctx.drawImage(candleSprite(hq), x - cw / 2, base, cw, ch * 0.6);
+    ctx.globalCompositeOperation = "lighter";
+    ctx.globalAlpha = 0.16 * fl;
+    ctx.drawImage(glowSprite(hq + 35, 70, 100), x - cw * 0.35, base + ch * 0.5, cw * 0.7, ch * 1.4);
+    // corpo de cera
+    ctx.globalCompositeOperation = "source-over";
+    ctx.globalAlpha = 1;
+    ctx.drawImage(candleSprite(hq), x - cw / 2, top, cw, ch);
+    // chama: luz no ambiente + gota de fogo que tremula
+    ctx.globalCompositeOperation = "lighter";
+    const fh = ch * 0.34 * (0.92 + 0.12 * Math.sin(t * 9 + i * 2) * Math.sin(t * 3.7 + i));
+    const sway = Math.sin(t * 2.3 + i * 1.7) * fh * 0.08;
+    const fy = top - ch * 0.04;
+    light(ctx, glowSprite(hq + 30, 58, 95), x, fy - fh * 0.4, ch * 1.7, (0.2 + 0.06 * breath) * fl);
+    light(ctx, glowSprite(hq + 38, 70, 100), x, fy - fh * 0.45, fh * 1.3, 0.55 * fl);
+    ctx.save();
+    ctx.translate(x, fy);
+    const fg = ctx.createLinearGradient(0, 0, 0, -fh);
+    fg.addColorStop(0, hsla(225, 80, 60, 0.6));
+    fg.addColorStop(0.18, "rgba(255,250,235,1)");
+    fg.addColorStop(0.6, hsla(hq + 40, 100, 70, 0.95));
+    fg.addColorStop(1, hsla(hq + 25, 100, 55, 0));
+    ctx.fillStyle = fg;
+    const fw = fh * 0.24;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.bezierCurveTo(-fw * 1.2, -fh * 0.1, -fw, -fh * 0.55, sway, -fh);
+    ctx.bezierCurveTo(fw, -fh * 0.55, fw * 1.2, -fh * 0.1, 0, 0);
+    ctx.fill();
+    ctx.restore();
+  }
+  // Velas bem perto da câmera (fora de foco).
+  for (let i = 0; i < 2; i++) {
+    const x = i ? w * 0.97 : w * 0.03;
+    const y = surf + h * 0.1;
+    const r = 54;
+    const fl = 0.85 + 0.15 * Math.sin(t * 6.1 + i * 3);
+    ctx.globalAlpha = 0.22 * fl;
+    ctx.drawImage(bokehDisc(hq + 35, 68, 95), x - r, y - r * 1.15, r * 2, r * 2.3);
+  }
+  ctx.globalAlpha = 1;
+
+  // Coraçõezinhos subindo devagar.
+  const nH = Math.round(6 + 6 * love);
+  for (let i = 0; i < nH; i++) {
+    const life = (t * (0.04 + rand(i) * 0.03) + rand(i + 1)) % 1;
     const near = rand(i + 4) > 0.75;
-    const sz = near ? 18 + rand(i + 3) * 12 : 5 + rand(i + 3) * 8;
+    const sz = near ? 18 + rand(i + 3) * 12 : 6 + rand(i + 3) * 8;
     const x = w * (0.1 + rand(i + 2) * 0.8) + Math.sin(t * 0.8 + i) * 12;
-    const y = h * (1.02 - life * 1.0);
-    const a = Math.sin(life * Math.PI) * (near ? 0.35 : 0.7) * (0.7 + 0.3 * breath);
+    const y = h * (0.75 - life * 0.65);
+    const a = Math.sin(life * Math.PI) * (near ? 0.3 : 0.6) * (0.6 + 0.4 * breath);
     if (a < 0.02) continue;
-    ctx.globalAlpha = Math.min(1, a * (y < h * 0.15 ? y / (h * 0.15) : 1));
+    ctx.globalAlpha = Math.min(1, a * (y < h * 0.16 ? y / (h * 0.16) : 1));
     ctx.drawImage(smallHeart(hq + rand(i + 5) * 30 - 10, near), x - sz / 2, y - sz / 2, sz, sz);
   }
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = "source-over";
-  topShade(f, 0.25);
-}
 
-/** Um braço de luz: fita que afina até a mão, com faíscas correndo por ela. */
-function arm(ctx: G, cx: number, cy: number, R: number, side: number, close: number, hq: number, t: number, breath: number, m: number) {
-  // Ombro embaixo → contorna o lado do coração → a mão chega em cima (as mãos se aproximam ao inspirar).
-  const gap = lerp(0.62, 0.1, close);
-  const N = 44;
-  const Wmax = m * 0.075;
-  const center: Pt[] = [];
-  const outer: Pt[] = [];
-  const inner: Pt[] = [];
-  for (let i = 0; i <= N; i++) {
-    const s = i / N;
-    const a = Math.PI / 2 - side * (0.4 + s * (Math.PI - 0.4 - gap));
-    const r = R * (1.06 - 0.12 * s);
-    // braço mais grosso perto do ombro, afina no antebraço, mão arredondada na ponta
-    const tipK = s > 0.94 ? Math.sqrt(Math.max(0, (1 - s) / 0.06)) : 1;
-    const wd = Wmax * (lerp(1, 0.5, s) + 0.15 * Math.exp(-(((s - 0.9) / 0.05) ** 2))) * (0.25 + 0.75 * tipK);
-    const c = Math.cos(a);
-    const sn = Math.sin(a);
-    center.push([cx + c * r, cy + sn * r * 1.08]);
-    outer.push([cx + c * (r + wd / 2), cy + sn * (r + wd / 2) * 1.08]);
-    inner.push([cx + c * (r - wd / 2), cy + sn * (r - wd / 2) * 1.08]);
+  // Pétalas de rosa caindo, girando no ar (as de perto, grandes e desfocadas).
+  const nP = Math.round(9 + 9 * love);
+  for (let i = 0; i < nP; i++) {
+    const near = rand(i + 500) > 0.82;
+    const sp = (near ? 0.07 : 0.035) + rand(i + 501) * 0.03;
+    const life = (t * sp + rand(i + 502)) % 1;
+    const x = w * (rand(i + 503) * 1.1 - 0.05) + Math.sin(t * 0.5 + i * 1.3) * 26 + life * w * 0.12;
+    const y = -h * 0.05 + life * h * 1.1;
+    const sz = near ? 52 + rand(i + 504) * 22 : 20 + rand(i + 504) * 14;
+    const rot = t * (0.3 + rand(i + 505) * 0.6) * (i % 2 ? 1 : -1) + i;
+    const flip = Math.cos(t * (0.6 + rand(i + 506)) + i * 2);
+    let a = near ? 0.75 : 0.95;
+    if (y < h * 0.13) a *= clamp01(y / (h * 0.13)) * 0.6 + 0.2;
+    if (y > h * 0.76 && y < h * 0.92) a *= 0.55;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ctx.scale(0.35 + 0.65 * Math.abs(flip), 1);
+    ctx.globalAlpha = a;
+    ctx.drawImage(petalSprite(hq + (rand(i + 507) - 0.5) * 14, near, flip < 0), -sz / 2, -sz / 2, sz, sz);
+    ctx.restore();
   }
-  // o braço "nasce" de baixo, sem corte: some aos poucos perto do ombro
-  const fadeIn = (col: (a: number) => string) => {
-    const g = ctx.createLinearGradient(cx, cy + R * 1.0, cx, cy + R * 0.15);
-    g.addColorStop(0, col(0));
-    g.addColorStop(0.5, col(0.35));
-    g.addColorStop(1, col(1));
-    return g;
-  };
-  const ribbon = (k: number) => {
-    const p = new Path2D();
-    for (let i = 0; i <= N; i++) {
-      const [ox, oy] = outer[i];
-      const [mx, my] = center[i];
-      const x = mx + (ox - mx) * k;
-      const y = my + (oy - my) * k;
-      if (i) p.lineTo(x, y);
-      else p.moveTo(x, y);
-    }
-    for (let i = N; i >= 0; i--) {
-      const [ix, iy] = inner[i];
-      const [mx, my] = center[i];
-      p.lineTo(mx + (ix - mx) * k, my + (iy - my) * k);
-    }
-    p.closePath();
-    return p;
-  };
-  ctx.globalCompositeOperation = "lighter";
-  const passes: [number, number, number, number][] = [
-    [2.4, 55, 0.05, 15],
-    [1.4, 62, 0.09, 18],
-    [1.0, 68, 0.13, 20],
-    [0.55, 78, 0.2, 25],
-    [0.2, 92, 0.45, 30],
-  ];
-  for (const [k, l, a, dh] of passes) {
-    const al = a * (0.75 + 0.35 * breath);
-    ctx.fillStyle = fadeIn((x) => hsla(hq + dh, 90, l, al * x));
-    ctx.fill(ribbon(k));
-  }
-  // borda de fora iluminada (dá volume)
-  ctx.strokeStyle = fadeIn((x) => hsla(hq + 30, 100, 88, (0.22 + 0.15 * breath) * x));
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  poly(ctx, outer.slice(2, N - 2), false);
-  ctx.stroke();
-  // faíscas correndo do ombro para a mão
-  for (let i = 0; i < 22; i++) {
-    const s = (t * (0.1 + rand(i + side * 50) * 0.08) + rand(i + 7 + side * 50)) % 1;
-    const idx = s * N;
-    const i0 = Math.floor(idx);
-    const i1 = Math.min(N, i0 + 1);
-    const fr = idx - i0;
-    const off = (rand(i + 9 + side * 50) - 0.5) * 0.8;
-    const px = lerp(center[i0][0] + (outer[i0][0] - center[i0][0]) * off, center[i1][0] + (outer[i1][0] - center[i1][0]) * off, fr);
-    const py = lerp(center[i0][1] + (outer[i0][1] - center[i0][1]) * off, center[i1][1] + (outer[i1][1] - center[i1][1]) * off, fr);
-    light(ctx, glowSprite(hq + 30, 82, 90), px, py, 2.5 + rand(i) * 3, Math.sin(s * Math.PI) * 0.8);
-  }
-  // mão
-  const [hx, hy] = center[N];
-  light(ctx, glowSprite(hq + 25, 75, 90), hx, hy, m * 0.05 * (1 + 0.3 * breath), 0.45 + 0.3 * breath);
-  ctx.globalCompositeOperation = "source-over";
+  ctx.globalAlpha = 1;
+  topShade(f, 0.3);
 }
 
 function heartPath(u: number, cx: number, cy: number) {
   const p = new Path2D();
-  for (let i = 0; i <= 160; i++) {
-    const a = (i / 160) * TAU;
+  for (let i = 0; i <= 120; i++) {
+    const a = (i / 120) * TAU;
     const x = 16 * Math.sin(a) ** 3;
     const y = 13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a);
     if (i) p.lineTo(cx + x * u, cy - y * u);
@@ -1040,10 +1470,10 @@ function heartSprite(hq: number): HTMLCanvasElement {
     const cy = HS * 0.47;
     const path = heartPath(u, cx, cy);
     const body = g.createRadialGradient(cx - 5 * u, cy - 6 * u, u, cx + u, cy + u, 21 * u);
-    body.addColorStop(0, hsla(hq + 14, 90, 72, 1));
-    body.addColorStop(0.3, hsla(hq + 6, 86, 54, 1));
-    body.addColorStop(0.62, hsla(hq - 4, 82, 36, 1));
-    body.addColorStop(1, hsla(hq - 12, 75, 16, 1));
+    body.addColorStop(0, hsla(hq + 14, 92, 74, 1));
+    body.addColorStop(0.3, hsla(hq + 6, 88, 56, 1));
+    body.addColorStop(0.62, hsla(hq - 4, 84, 38, 1));
+    body.addColorStop(1, hsla(hq - 12, 78, 17, 1));
     g.fillStyle = body;
     g.fill(path);
     g.save();
@@ -1051,7 +1481,7 @@ function heartSprite(hq: number): HTMLCanvasElement {
     // luz de dentro (como luz passando por cera)
     g.globalCompositeOperation = "lighter";
     const sss = g.createRadialGradient(cx + u, cy + 3 * u, 0, cx + u, cy + 3 * u, 13 * u);
-    sss.addColorStop(0, hsla(hq + 20, 100, 66, 0.45));
+    sss.addColorStop(0, hsla(hq + 20, 100, 66, 0.5));
     sss.addColorStop(1, hsla(hq + 20, 100, 60, 0));
     g.fillStyle = sss;
     g.fillRect(0, 0, HS, HS);
@@ -1120,6 +1550,149 @@ function heartSprite(hq: number): HTMLCanvasElement {
   });
 }
 
+/** O coração de cabeça para baixo, sumindo para baixo (reflexo na superfície). */
+function heartReflection(hq: number): HTMLCanvasElement {
+  return sprite(`heartR|${hq}`, 256, 256, (g, S) => {
+    g.save();
+    g.translate(0, S);
+    g.scale(1, -1);
+    g.filter = "blur(2px)";
+    g.drawImage(heartSprite(hq), 0, 0, S, S);
+    g.restore();
+    g.filter = "none";
+    g.globalCompositeOperation = "destination-in";
+    const fade = g.createLinearGradient(0, S * 0.1, 0, S * 0.75);
+    fade.addColorStop(0, "rgba(0,0,0,0.55)");
+    fade.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = fade;
+    g.fillRect(0, 0, S, S);
+    g.globalCompositeOperation = "source-over";
+  });
+}
+
+/** Pétala de rosa: forma de concha com base escura, borda clara e veios suaves. */
+function petalSprite(hue: number, blur: boolean, back: boolean): HTMLCanvasElement {
+  const hp = Math.round(hue / 8) * 8;
+  return sprite(`petal|${hp}|${blur}|${back}`, 64, 64, (g) => {
+    if (blur) g.filter = "blur(3px)";
+    const p = new Path2D();
+    p.moveTo(32, 58);
+    p.bezierCurveTo(14, 50, 6, 30, 12, 16);
+    p.bezierCurveTo(16, 7, 26, 6, 31, 11);
+    p.bezierCurveTo(36, 5, 50, 7, 53, 17);
+    p.bezierCurveTo(58, 31, 50, 50, 32, 58);
+    p.closePath();
+    const l = back ? -8 : 0;
+    const body = g.createRadialGradient(30, 22, 2, 32, 40, 34);
+    body.addColorStop(0, hsla(hp + 6, 85, 58 + l, 1));
+    body.addColorStop(0.55, hsla(hp, 82, 44 + l, 1));
+    body.addColorStop(1, hsla(hp - 8, 78, 24 + l, 1));
+    g.fillStyle = body;
+    g.fill(p);
+    g.save();
+    g.clip(p);
+    // base mais escura (onde a pétala prendia na flor)
+    const base = g.createRadialGradient(32, 60, 0, 32, 60, 22);
+    base.addColorStop(0, hsla(hp - 10, 70, 14, 0.8));
+    base.addColorStop(1, hsla(hp - 10, 70, 14, 0));
+    g.fillStyle = base;
+    g.fillRect(0, 0, 64, 64);
+    // borda iluminada e veios
+    g.globalCompositeOperation = "lighter";
+    g.strokeStyle = hsla(hp + 15, 100, 75, 0.35);
+    g.lineWidth = 3;
+    g.stroke(p);
+    g.strokeStyle = hsla(hp + 10, 90, 70, 0.12);
+    g.lineWidth = 0.8;
+    for (let i = -2; i <= 2; i++) {
+      g.beginPath();
+      g.moveTo(32, 56);
+      g.quadraticCurveTo(32 + i * 6, 34, 32 + i * 9, 12);
+      g.stroke();
+    }
+    // brilho de seda
+    const sh = g.createRadialGradient(24, 20, 0, 24, 20, 12);
+    sh.addColorStop(0, "rgba(255,240,240,0.35)");
+    sh.addColorStop(1, "rgba(255,240,240,0)");
+    g.fillStyle = sh;
+    g.fillRect(0, 0, 64, 64);
+    g.restore();
+    g.filter = "none";
+    g.globalCompositeOperation = "source-over";
+  });
+}
+
+/** Vela de cera (cilindro sombreado, borda de cima derretida e iluminada pela chama, pavio). */
+function candleSprite(hq: number): HTMLCanvasElement {
+  return sprite(`candle|${hq}`, 48, 112, (g, W, H) => {
+    const lip = 8;
+    const body = g.createLinearGradient(0, 0, W, 0);
+    body.addColorStop(0, hsla(hq + 25, 30, 22, 1));
+    body.addColorStop(0.35, hsla(hq + 30, 45, 62, 1));
+    body.addColorStop(0.6, hsla(hq + 30, 40, 52, 1));
+    body.addColorStop(1, hsla(hq + 20, 30, 16, 1));
+    g.fillStyle = body;
+    g.beginPath();
+    g.moveTo(2, lip);
+    g.quadraticCurveTo(W / 2, lip + 5, W - 2, lip);
+    g.lineTo(W - 2, H);
+    g.lineTo(2, H);
+    g.closePath();
+    g.fill();
+    // cera translúcida acesa perto da chama
+    g.globalCompositeOperation = "lighter";
+    const glow = g.createLinearGradient(0, lip, 0, H * 0.6);
+    glow.addColorStop(0, hsla(hq + 35, 100, 65, 0.75));
+    glow.addColorStop(1, hsla(hq + 35, 100, 55, 0));
+    g.fillStyle = glow;
+    g.fillRect(2, lip, W - 4, H * 0.6);
+    // topo (poça de cera)
+    g.globalCompositeOperation = "source-over";
+    g.fillStyle = hsla(hq + 35, 90, 72, 1);
+    g.beginPath();
+    g.ellipse(W / 2, lip, W / 2 - 2, 4, 0, 0, TAU);
+    g.fill();
+    // pavio
+    g.strokeStyle = "rgba(20,10,5,0.9)";
+    g.lineWidth = 1.6;
+    g.beginPath();
+    g.moveTo(W / 2, lip);
+    g.lineTo(W / 2 + 0.5, 1);
+    g.stroke();
+    // escurece a base (mais longe da chama)
+    const dark = g.createLinearGradient(0, H * 0.4, 0, H);
+    dark.addColorStop(0, "rgba(0,0,0,0)");
+    dark.addColorStop(1, "rgba(0,0,0,0.55)");
+    g.fillStyle = dark;
+    g.globalCompositeOperation = "source-atop";
+    g.fillRect(0, 0, W, H);
+    g.globalCompositeOperation = "source-over";
+  });
+}
+
+/** Brilho de estrela (cruz fina + miolo), para o halo de brilhos. */
+function sparkleSprite(hue: number): HTMLCanvasElement {
+  const hs = Math.round(hue / 10) * 10;
+  return sprite(`spark|${hs}`, 48, 48, (g) => {
+    g.globalCompositeOperation = "lighter";
+    const c = g.createRadialGradient(24, 24, 0, 24, 24, 10);
+    c.addColorStop(0, "rgba(255,255,255,1)");
+    c.addColorStop(0.3, hsla(hs, 100, 80, 0.6));
+    c.addColorStop(1, hsla(hs, 100, 70, 0));
+    g.fillStyle = c;
+    g.fillRect(0, 0, 48, 48);
+    for (const [dx, dy] of [[1, 0], [0, 1]]) {
+      const lg = g.createLinearGradient(24 - dx * 24, 24 - dy * 24, 24 + dx * 24, 24 + dy * 24);
+      lg.addColorStop(0, hsla(hs, 100, 85, 0));
+      lg.addColorStop(0.5, "rgba(255,255,255,0.95)");
+      lg.addColorStop(1, hsla(hs, 100, 85, 0));
+      g.fillStyle = lg;
+      if (dx) g.fillRect(0, 23, 48, 2);
+      else g.fillRect(23, 0, 2, 48);
+    }
+  });
+}
+
 function smallHeart(hue: number, blur: boolean): HTMLCanvasElement {
   const hqq = Math.round(hue / 10) * 10;
   return sprite(`sheart|${hqq}|${blur}`, 64, 64, (g) => {
@@ -1140,27 +1713,65 @@ function smallHeart(hue: number, blur: boolean): HTMLCanvasElement {
   });
 }
 
-/** Fundo aconchegante: escuro quente com luzes de casa fora de foco. */
-function paintWarmRoom(g: G, W: number, H: number, hq: number) {
+/** Fundo romântico: escuro quente com luzes fora de foco, cortina de luz e uma superfície de vidro escuro. */
+function paintLoveRoom(g: G, W: number, H: number, hq: number, surf: number) {
   const cx = W / 2;
   const cy = H * 0.42;
   const bg = g.createRadialGradient(cx, cy, 0, cx, cy, Math.max(W, H) * 0.8);
-  bg.addColorStop(0, hsla(hq, 40, 13, 1));
-  bg.addColorStop(0.45, hsla(hq + 12, 35, 7, 1));
-  bg.addColorStop(1, hsla(hq + 25, 30, 2.5, 1));
+  bg.addColorStop(0, hsla(hq, 45, 15, 1));
+  bg.addColorStop(0.45, hsla(hq + 10, 40, 7.5, 1));
+  bg.addColorStop(1, hsla(hq + 20, 35, 2.5, 1));
   g.fillStyle = bg;
   g.fillRect(0, 0, W, H);
+  // Cortina de luz: faixas verticais macias, como tecido iluminado por velas.
   g.globalCompositeOperation = "lighter";
-  g.filter = "blur(2.5px)";
-  for (let i = 0; i < 22; i++) {
-    const r = 10 + rand(i + 30) ** 2 * 45;
+  for (let i = 0; i < 14; i++) {
+    const x = (i / 13) * W + (rand(i + 150) - 0.5) * 20;
+    const bw = W * (0.03 + rand(i + 151) * 0.05);
+    const cg = g.createLinearGradient(x - bw, 0, x + bw, 0);
+    const a = 0.025 + rand(i + 152) * 0.035;
+    cg.addColorStop(0, hsla(hq + 10, 60, 40, 0));
+    cg.addColorStop(0.5, hsla(hq + 10, 60, 40, a));
+    cg.addColorStop(1, hsla(hq + 10, 60, 40, 0));
+    g.fillStyle = cg;
+    g.fillRect(x - bw, 0, bw * 2, surf);
+  }
+  // Fundo de luzinhas desfocadas (velas e luzes ao longe).
+  g.filter = "blur(2px)";
+  for (let i = 0; i < 26; i++) {
+    const r = 8 + rand(i + 30) ** 2 * 40;
     const x = rand(i + 31) * W;
-    const y = H * (0.14 + rand(i + 32) * 0.7);
+    const y = H * (0.14 + rand(i + 32) * 0.4);
     g.globalAlpha = 0.04 + rand(i + 33) * 0.1;
-    g.drawImage(bokehDisc(hq + (rand(i + 34) - 0.5) * 80 + 20, 60, 70), x - r, y - r, r * 2, r * 2);
+    g.drawImage(bokehDisc(hq + (rand(i + 34) - 0.5) * 50 + 20, 60, 75), x - r, y - r, r * 2, r * 2);
   }
   g.globalAlpha = 1;
   g.filter = "none";
+  g.globalCompositeOperation = "source-over";
+  // Superfície de vidro escuro (mesa) com brilho na borda.
+  const tb = g.createLinearGradient(0, surf, 0, H);
+  tb.addColorStop(0, hsla(hq + 5, 40, 9, 1));
+  tb.addColorStop(0.3, hsla(hq + 5, 35, 4.5, 1));
+  tb.addColorStop(1, hsla(hq + 10, 30, 2, 1));
+  g.fillStyle = tb;
+  g.fillRect(0, surf, W, H - surf);
+  g.globalCompositeOperation = "lighter";
+  const edge = g.createLinearGradient(0, 0, W, 0);
+  edge.addColorStop(0, hsla(hq + 20, 90, 60, 0));
+  edge.addColorStop(0.5, hsla(hq + 20, 90, 65, 0.4));
+  edge.addColorStop(1, hsla(hq + 20, 90, 60, 0));
+  g.fillStyle = edge;
+  g.fillRect(0, surf - 0.5, W, 1.5);
+  // reflexo largo e macio da luz do coração na mesa
+  g.save();
+  g.scale(1, 0.35);
+  const py = (surf + H * 0.03) / 0.35;
+  const pool = g.createRadialGradient(cx, py, 0, cx, py, W * 0.45);
+  pool.addColorStop(0, hsla(hq + 10, 80, 45, 0.25));
+  pool.addColorStop(1, hsla(hq + 10, 80, 45, 0));
+  g.fillStyle = pool;
+  g.fillRect(0, (surf - H * 0.1) / 0.35, W, (H * 0.3) / 0.35);
+  g.restore();
   g.globalCompositeOperation = "source-over";
 }
 

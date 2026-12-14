@@ -125,13 +125,13 @@ class Plan(StrEnum):
 class ZiguiState(StrEnum):
     """Como a pessoa está no início do ZIGUI."""
 
-    RACING = "racing"  # Mente acelerada
+    RACING = "racing"  # Desacelerar
     ANXIOUS = "anxious"  # Ansiedade
     PANIC = "panic"  # Pânico
-    OVERWHELMED = "overwhelmed"  # Sobrecarga
+    OVERWHELMED = "overwhelmed"  # Limpar a alma
     ANGRY = "angry"  # Irritação
-    TIRED = "tired"  # Cansaço
-    LOW = "low"  # Desânimo
+    TIRED = "tired"  # Recarregar energias
+    LOW = "low"  # Te alegrar
     SWITCH = "switch"  # Mudança de tarefa
     STUCK = "stuck"  # Travado / Sem foco
     HEADACHE = "headache"  # Aliviar dor de cabeça
@@ -139,7 +139,7 @@ class ZiguiState(StrEnum):
     BREATHE = "breathe"  # Respirar
     EYES = "eyes"  # Descansar a vista
     SLEEP = "sleep"  # Boa noite
-    CHEER = "cheer"  # Ânimo
+    CHEER = "cheer"  # Te animar
     COURAGE = "courage"  # Coragem
     LONGING = "longing"  # Saudades
     SELFCARE = "selfcare"  # Carinho
@@ -151,6 +151,7 @@ class ZiguiState(StrEnum):
     MORNING = "morning"  # Bom dia
     RAIN = "rain"  # Chuva que acalma
     CONFIDENCE = "confidence"  # Confiança
+    LOVE = "love"  # Te amo
 
 
 class ZiguiMode(StrEnum):

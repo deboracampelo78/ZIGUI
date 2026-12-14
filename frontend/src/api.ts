@@ -60,7 +60,7 @@ export interface ApiProfile {
 
 export type ZiguiState =
   | "racing" | "anxious" | "panic" | "overwhelmed" | "angry" | "breathe"
-  | "morning" | "rain" | "confidence" | "tired" | "eyes" | "sleep" | "headache" | "hungry"
+  | "morning" | "rain" | "confidence" | "love" | "tired" | "eyes" | "sleep" | "headache" | "hungry"
   | "low" | "cheer" | "courage" | "longing" | "selfcare" | "gratitude"
   | "switch" | "stuck" | "focus" | "creative" | "decide" | "meditate";
 export type ZiguiMode = "pulse" | "dump";

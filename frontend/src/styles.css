@@ -349,6 +349,27 @@ input, textarea { font: inherit; color: var(--text); }
   font-weight: 700; cursor: pointer;
 }
 .focus--immersive .focus__share { background: rgba(255, 255, 255, 0.08); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+/* Ligar/desligar o som ambiente do Pulso */
+.focus__sound {
+  flex: none; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border-radius: 50%;
+  border: 1px solid var(--border); background: transparent; color: var(--text); cursor: pointer; touch-action: manipulation;
+}
+.focus__sound[aria-pressed="false"] { color: var(--muted); }
+.focus--immersive .focus__sound { background: rgba(255, 255, 255, 0.08); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+/* Topo cabe num celular de 360px: o título corta com "…" se precisar */
+.focus__top { gap: 8px; }
+.focus__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.focus__actions { flex: none; }
+@media (max-width: 380px) { .focus__actions { gap: 6px; } .focus__share { padding: 0 12px; } }
+
+/* Navegador bloqueou o som: pílula discreta, some no primeiro toque */
+.sound-pill {
+  align-self: center; margin-top: -6px;
+  padding: 8px 16px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(20, 17, 40, 0.6); color: #fff; font: inherit; font-size: 0.85rem; font-weight: 700; cursor: pointer;
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); animation: sound-pill-in 500ms ease both;
+}
+@keyframes sound-pill-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
 /* Quem recebeu um ZIGUI: aviso rápido por cima do Pulso, que some sozinho */
 .gift-toast {

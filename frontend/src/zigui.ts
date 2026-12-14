@@ -30,7 +30,7 @@ export interface StateConfig {
 export const STATES: StateConfig[] = [
   // ---------- Acalmar ----------
   {
-    id: "racing", group: "calm", label: "Mente acelerada", hint: "Fio · desacelerar",
+    id: "racing", group: "calm", label: "Desacelerar", hint: "Fio · desacelerar",
     visual: "thread", rhythm: RHYTHMS.calm, colors: [262, 200, 320, 160, 30],
     icon: "M3 14 L7 6 L11 14 L15 6 L19 14 L23 6",
   },
@@ -46,12 +46,12 @@ export const STATES: StateConfig[] = [
     note: "Isso passa. Se as crises forem frequentes, vale conversar com um profissional de saúde. Em emergência, ligue 192 (SAMU).",
   },
   {
-    id: "angry", group: "calm", label: "Acabar com a irritação", hint: "Brasa · esfriar",
+    id: "angry", group: "calm", label: "Acabar com a irritação", hint: "Fogueira · acalmar o fogo",
     visual: "ember", rhythm: RHYTHMS.cool, colors: [205, 175, 250, 280], tint: 8,
     icon: "M13 18 C7 18, 7 11, 11 8 C11 11, 13 11, 13 9 C13 6, 15 4, 16 3 C17 8, 20 10, 19 14 C18 17, 16 18, 13 18 Z",
   },
   {
-    id: "overwhelmed", group: "calm", label: "Sobrecarga", hint: "Constelação · organizar",
+    id: "overwhelmed", group: "calm", label: "Limpar a alma", hint: "Constelação · organizar",
     visual: "constellation", rhythm: RHYTHMS.calm, colors: [236, 190, 290, 40],
     icon: "M5 5 L9 9 M21 4 L16 9 M4 16 L9 12 M22 16 L17 12 M11 10 a2 2 0 1 0 4 0 a2 2 0 1 0 -4 0",
   },
@@ -81,7 +81,7 @@ export const STATES: StateConfig[] = [
     icon: "M3 16 H23 M7 16 A6 6 0 0 1 19 16 M13 4 V7 M5 8 L7 10 M21 8 L19 10",
   },
   {
-    id: "tired", group: "body", label: "Cansaço", hint: "Recarga · recarregar",
+    id: "tired", group: "body", label: "Recarregar energias", hint: "Recarga · recarregar",
     visual: "recharge",
     rhythm: rhythm("recharge", "Respiração de recarga · 4–2–4",
       inhale(4, "Inspire… carregando…"), hold(2, 1, "Segure a energia…"), exhale(4, "Solte o cansaço…")),
@@ -125,13 +125,13 @@ export const STATES: StateConfig[] = [
 
   // ---------- Sentimentos ----------
   {
-    id: "low", group: "feelings", label: "Desânimo", hint: "Flor · brotar devagar",
+    id: "low", group: "feelings", label: "Te alegrar", hint: "Flor · brotar devagar",
     visual: "bloom", rhythm: RHYTHMS.balance, colors: [335, 280, 20, 190, 50],
     icon: "M13 18 V10 M13 12 C9 12, 7 9, 7 6 C10 6, 13 8, 13 12 M13 10 C13 7, 16 5, 19 5 C19 8, 16 10, 13 10",
     note: "Se o desânimo estiver pesado há dias, conversar ajuda. CVV: ligue 188, 24h e gratuito, ou acesse cvv.org.br.",
   },
   {
-    id: "cheer", group: "feelings", label: "Ânimo", hint: "Fogos · energia",
+    id: "cheer", group: "feelings", label: "Te animar", hint: "Fogos · energia",
     visual: "fireworks",
     rhythm: rhythm("energize", "Respiração energizante · 3–3",
       inhale(3, "Inspire fundo!"), exhale(3, "Solte com vontade!")),
@@ -156,11 +156,19 @@ export const STATES: StateConfig[] = [
     note: "Saudade é amor que ficou. Se fizer sentido, que tal mandar uma mensagem para essa pessoa hoje?",
   },
   {
-    id: "selfcare", group: "feelings", label: "Carinho", hint: "Abraço · acolher",
-    visual: "embrace",
+    id: "selfcare", group: "feelings", label: "Carinho", hint: "Balões · palavras de carinho",
+    visual: "hug",
     rhythm: rhythm("selfcare", "Autocompaixão · 5–5",
       inhale(5, "Inspire… mão no peito…"), exhale(5, "Solte… você está fazendo o seu melhor.")),
     colors: [345, 15, 290, 190],
+    icon: "M10 3 C6.5 3, 5 6, 5 8 C5 11, 8 13, 10 14 C12 13, 15 11, 15 8 C15 6, 13.5 3, 10 3 Z M10 14 C9 16, 11 17, 10 19 M18 6 C16 6, 15 7.5, 15.5 9 M18 6 C20 6, 21.5 7.5, 21 9.5 C20.5 11, 19 12, 18 12.5 C17.5 12, 16 11, 15.5 9.5 M18 12.5 C17.5 14, 19 15, 18 17",
+  },
+  {
+    id: "love", group: "feelings", label: "Te amo", hint: "Coração · amor",
+    visual: "heart",
+    rhythm: rhythm("love", "Respiração do coração · 5–5",
+      inhale(5, "Inspire… sinta o amor…"), exhale(5, "Solte… envie esse amor.")),
+    colors: [345, 330, 10, 300],
     icon: "M13 17 C5 11, 6 5, 10 5 C12 5, 13 7, 13 7 C13 7, 14 5, 16 5 C20 5, 21 11, 13 17 Z",
   },
   {

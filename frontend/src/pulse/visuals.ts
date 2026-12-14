@@ -6,7 +6,7 @@ import { anchor, bubble, constellation, ember, thread, tide } from "./draw/calm"
 import { rain, glass, fog, horizon, night, recharge, sunrise } from "./draw/body";
 import type { Draw } from "./draw/core";
 import type { PostFx } from "./draw/post";
-import { bloom, embrace, fireflies, fireworks, lanterns, mountain } from "./draw/feelings";
+import { bloom, fireflies, fireworks, heart, hug, lanterns, mountain } from "./draw/feelings";
 import { clarity, kaleidoscope, lens, lighthouse, mandala, neon } from "./draw/mind";
 
 export type { Frame } from "./draw/core";
@@ -24,7 +24,7 @@ const list: Visual[] = [
   { id: "tide", name: "Maré", draw: tide },
   { id: "anchor", name: "Pena", draw: anchor },
   { id: "constellation", name: "Constelação", draw: constellation },
-  { id: "ember", name: "Brasa", draw: ember },
+  { id: "ember", name: "Fogueira", draw: ember },
   { id: "bubble", name: "Bolha", draw: bubble },
   { id: "sunrise", name: "Nascer do sol", draw: sunrise },
   { id: "recharge", name: "Recarga", draw: recharge },
@@ -35,7 +35,8 @@ const list: Visual[] = [
   { id: "night", name: "Noite", draw: night, fx: { bokeh: 0.3 } },
   { id: "bloom", name: "Flor", draw: bloom },
   { id: "lanterns", name: "Lanternas", draw: lanterns },
-  { id: "embrace", name: "Abraço", draw: embrace },
+  { id: "hug", name: "Balões", draw: hug },
+  { id: "heart", name: "Coração", draw: heart },
   { id: "fireflies", name: "Vaga-lumes", draw: fireflies },
   { id: "fireworks", name: "Fogos", draw: fireworks },
   { id: "mountain", name: "Montanha", draw: mountain },
