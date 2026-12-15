@@ -215,14 +215,6 @@ export const STATES: StateConfig[] = [
     colors: [42, 280, 190, 330],
     icon: "M13 4 a2 2 0 1 0 0.01 0 M7 17 C7 12, 19 12, 19 17 M4 18 H22 M9 13 L6 15 M17 13 L20 15",
   },
-  {
-    id: "confidence", group: "mind", label: "Confiança", hint: "Farol · firmeza",
-    visual: "lighthouse",
-    rhythm: rhythm("steady", "Respiração de firmeza · 4–2–6",
-      inhale(4, "Inspire… endireite a postura…"), hold(2, 1, "Sinta sua força…"), exhale(6, "Solte… você é capaz.")),
-    colors: [45, 200, 265, 15],
-    icon: "M11 6 H15 L16.5 18 H9.5 Z M10.5 3 H15.5 V6 H10.5 Z M15.5 4.5 L23 2 M15.5 4.5 L23 7 M6 18 H20",
-  },
 ];
 
 export const stateConfig = (id: ZiguiState | null) => STATES.find((s) => s.id === id) ?? null;

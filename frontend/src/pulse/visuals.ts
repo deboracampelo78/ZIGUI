@@ -7,7 +7,7 @@ import { rain, glass, fog, horizon, night, recharge, sunrise } from "./draw/body
 import type { Draw } from "./draw/core";
 import type { PostFx } from "./draw/post";
 import { bloom, fireflies, fireworks, heart, hug, lanterns, mountain } from "./draw/feelings";
-import { clarity, kaleidoscope, lens, lighthouse, mandala, neon } from "./draw/mind";
+import { clarity, kaleidoscope, lens, mandala, neon } from "./draw/mind";
 
 export type { Frame } from "./draw/core";
 
@@ -44,7 +44,6 @@ const list: Visual[] = [
   { id: "lens", name: "Foco", draw: lens },
   { id: "kaleidoscope", name: "Caleidoscópio", draw: kaleidoscope },
   { id: "clarity", name: "Clareza", draw: clarity },
-  { id: "lighthouse", name: "Farol", draw: lighthouse, fx: { bokeh: 0.25 } },
   { id: "mandala", name: "Mandala sagrada", draw: mandala },
 ];
 

@@ -146,5 +146,6 @@ def test_share_labels_cover_every_state_and_match_frontend():
 
     source = (Path(__file__).resolve().parents[2] / "frontend" / "src" / "zigui.ts").read_text(encoding="utf-8")
     front = dict(re.findall(r'id: "([a-z]+)", group: "[a-z]+", label: "([^"]+)"', source))
-    assert set(STATE_LABELS) == set(ZiguiState) - {ZiguiState.STUCK}
+    # Situações retiradas do app continuam no enum só para validar sessões antigas.
+    assert set(STATE_LABELS) == set(ZiguiState) - {ZiguiState.STUCK, ZiguiState.CONFIDENCE}
     assert {k.value: v for k, v in STATE_LABELS.items()} == front

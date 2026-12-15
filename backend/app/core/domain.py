@@ -150,7 +150,7 @@ class ZiguiState(StrEnum):
     MEDITATE = "meditate"  # Meditação
     MORNING = "morning"  # Bom dia
     RAIN = "rain"  # Chuva que acalma
-    CONFIDENCE = "confidence"  # Confiança
+    CONFIDENCE = "confidence"  # Confiança (retirada do app; fica para sessões antigas)
     LOVE = "love"  # Te amo
 
 

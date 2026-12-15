@@ -19,7 +19,6 @@ STATE_LABELS: dict[ZiguiState, str] = {
     ZiguiState.BREATHE: "Respirar",
     ZiguiState.MORNING: "Bom dia",
     ZiguiState.RAIN: "Chuva que acalma",
-    ZiguiState.CONFIDENCE: "Confiança",
     ZiguiState.LOVE: "Te amo",
     ZiguiState.TIRED: "Recarregar energias",
     ZiguiState.EYES: "Descansar a vista",

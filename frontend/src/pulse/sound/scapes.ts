@@ -590,27 +590,6 @@ export const SCAPES: Record<string, ScapeBuilder> = {
       phase(i, _to, when) { if (i === 0) strike(when); },
     };
   },
-
-  /** Confiança (farol): tigela grave batida a cada respiração + pad grave e morno que cresce na expiração. */
-  confidence: (k) => {
-    k.pad(chord(-12, -5), k.out, { type: "sine", level: 0.04, cutoff: 300 });
-    const horn = k.gain(0);
-    const lp = k.filter("lowpass", 260, 0.7, horn);
-    k.osc("sawtooth", hz(C - 14), lp, -4);
-    k.osc("sawtooth", hz(C - 14), lp, 5);
-    singingBowl(k, hz(C - 10), k.start + 0.3, 0.09, 9);
-    return {
-      breathDepth: 0.15,
-      phase(index, to, when) {
-        if (index === 0) singingBowl(k, hz(C - 10), when, 0.09, 9);
-        if (to < 0.5) {
-          horn.gain.cancelScheduledValues(when);
-          horn.gain.setTargetAtTime(0.07, when, 0.6);
-          horn.gain.setTargetAtTime(0, when + 2.4, 1);
-        }
-      },
-    };
-  },
 };
 
 /**
@@ -622,7 +601,7 @@ const LEVELS: Record<string, number> = {
   racing: 2, anxious: 0.58, panic: 0.87, angry: 0.8, overwhelmed: 1.9, breathe: 2.2, rain: 1.6, morning: 2,
   tired: 1.6, eyes: 2.2, sleep: 1.4, headache: 0.69, hungry: 2, low: 2, cheer: 2, courage: 2.7,
   longing: 2, selfcare: 2.3, love: 1.8, gratitude: 2.8, switch: 1.1, focus: 0.55, creative: 2.6,
-  decide: 0.69, meditate: 1.03, confidence: 1.5,
+  decide: 0.69, meditate: 1.03,
 };
 
 /** Paisagem do estado (ou "Respirar" se não houver uma própria). */
