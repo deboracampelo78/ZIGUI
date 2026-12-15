@@ -20,6 +20,7 @@ export interface StateConfig {
   label: string;
   hint: string; // nome do Pulso / o que ele faz
   visual: string; // id em pulse/visuals.ts (exclusivo desta situação)
+  scenes?: string[]; // outras cenas que a pessoa pode escolher (a 1ª é a padrão = visual)
   rhythm: Rhythm;
   colors: number[]; // matizes oferecidos (o 1º é o padrão)
   tint?: number; // cor do botão na tela inicial (padrão: colors[0])
@@ -74,7 +75,7 @@ export const STATES: StateConfig[] = [
   // ---------- Corpo ----------
   {
     id: "morning", group: "body", label: "Bom dia", hint: "Nascer do sol · despertar",
-    visual: "sunrise",
+    visual: "sunrise", scenes: ["sunrise", "sunriseSea", "sunriseField", "sunriseLake"],
     rhythm: rhythm("morning", "Despertar · 4–4",
       inhale(4, "Inspire o dia novo…"), exhale(4, "Solte devagar…")),
     colors: [34, 15, 350, 50],
@@ -99,7 +100,7 @@ export const STATES: StateConfig[] = [
   },
   {
     id: "sleep", group: "body", label: "Boa noite", hint: "Noite · desligar",
-    visual: "night",
+    visual: "night", scenes: ["night", "nightSea", "nightCabin", "nightAurora"],
     rhythm: rhythm("478", "Respiração 4–7–8",
       inhale(4, "Inspire pelo nariz…"), hold(7, 1, "Segure suavemente…"),
       exhale(8, "Solte pela boca… deixe o corpo pesar…")),

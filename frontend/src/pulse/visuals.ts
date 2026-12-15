@@ -4,6 +4,8 @@
  */
 import { anchor, bubble, constellation, ember, thread, tide } from "./draw/calm";
 import { rain, glass, fog, horizon, night, recharge, sunrise } from "./draw/body";
+import { sunriseField, sunriseLake, sunriseSea } from "./draw/morning";
+import { nightAurora, nightCabin, nightSea } from "./draw/night";
 import type { Draw } from "./draw/core";
 import type { PostFx } from "./draw/post";
 import { bloom, fireflies, fireworks, heart, hug, lanterns, mountain } from "./draw/feelings";
@@ -26,13 +28,19 @@ const list: Visual[] = [
   { id: "constellation", name: "Constelação", draw: constellation },
   { id: "ember", name: "Fogueira", draw: ember },
   { id: "bubble", name: "Bolha", draw: bubble },
-  { id: "sunrise", name: "Nascer do sol", draw: sunrise },
+  { id: "sunrise", name: "Montanhas", draw: sunrise },
+  { id: "sunriseSea", name: "Mar", draw: sunriseSea },
+  { id: "sunriseField", name: "Girassóis", draw: sunriseField },
+  { id: "sunriseLake", name: "Lago", draw: sunriseLake },
   { id: "recharge", name: "Recarga", draw: recharge },
   { id: "fog", name: "Lavanda", draw: fog },
   { id: "rain", name: "Chuva", draw: rain },
   { id: "glass", name: "Copo d'água", draw: glass },
   { id: "horizon", name: "Horizonte", draw: horizon, fx: { bokeh: 0.3 } },
-  { id: "night", name: "Noite", draw: night, fx: { bokeh: 0.3 } },
+  { id: "night", name: "Estrelas", draw: night, fx: { bokeh: 0.3 } },
+  { id: "nightSea", name: "Lua no mar", draw: nightSea, fx: { bokeh: 0.3 } },
+  { id: "nightCabin", name: "Chalé", draw: nightCabin, fx: { bokeh: 0.3 } },
+  { id: "nightAurora", name: "Aurora", draw: nightAurora, fx: { bokeh: 0.3 } },
   { id: "bloom", name: "Flor", draw: bloom },
   { id: "lanterns", name: "Lanternas", draw: lanterns },
   { id: "hug", name: "Balões", draw: hug },

@@ -52,11 +52,34 @@ function GiftToast() {
   );
 }
 
+const sceneKey = (state: string) => `zigui:v1:scene:${state}`;
+
+/** Última cena escolhida para esta situação (lembrada neste aparelho). */
+function savedScene(state: string, scenes: string[]): string {
+  try {
+    const v = window.localStorage.getItem(sceneKey(state));
+    if (v && scenes.includes(v)) return v;
+  } catch {
+    /* sem localStorage */
+  }
+  return scenes[0];
+}
+
+function saveScene(state: string, id: string) {
+  try {
+    window.localStorage.setItem(sceneKey(state), id);
+  } catch {
+    /* ignore */
+  }
+}
+
 function PulseRun({ config, again, gift = false }: { config: StateConfig; again: () => void; gift?: boolean }) {
   const navigate = useNavigate();
   const openSheet = useSheet();
   const { rhythm } = config;
-  const visual = VISUALS[config.visual];
+  const scenes = (config.scenes ?? [config.visual]).filter((id) => VISUALS[id]);
+  const [scene, setScene] = useState(() => savedScene(config.id, scenes));
+  const visual = VISUALS[scene] ?? VISUALS[config.visual];
   const total = totalSeconds(rhythm);
   const breathAt = useMemo(() => (s: number) => breathLevel(rhythm, s), [rhythm]);
 
@@ -145,6 +168,26 @@ function PulseRun({ config, again, gift = false }: { config: StateConfig; again:
       <p className={`pulse__cue ${phase.to > 0.5 ? "is-in" : "is-out"}`} aria-live="polite">
         {timer.running ? phase.cue : "Pausado"}
       </p>
+
+      {scenes.length > 1 && (
+        <div className="scenes" role="radiogroup" aria-label="Escolha a cena">
+          {scenes.map((id) => (
+            <button
+              key={id}
+              role="radio"
+              aria-checked={id === scene}
+              className={`scene-chip${id === scene ? " is-on" : ""}`}
+              onClick={() => {
+                tap(8);
+                setScene(id);
+                saveScene(config.id, id);
+              }}
+            >
+              {VISUALS[id].name}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="controls">
         {timer.running ? (

@@ -11,14 +11,14 @@ type Ctx = CanvasRenderingContext2D;
 
 // ===================== Ferramentas internas =====================
 
-const smooth = (a: number, b: number, x: number) => {
+export const smooth = (a: number, b: number, x: number) => {
   const k = clamp01((x - a) / (b - a));
   return k * k * (3 - 2 * k);
 };
 /** Leva o matiz `to` para perto de `from` (caminho curto na roda de cores). */
-const hueNear = (from: number, to: number) => from + ((((to - from) % 360) + 540) % 360) - 180;
+export const hueNear = (from: number, to: number) => from + ((((to - from) % 360) + 540) % 360) - 180;
 
-function newCanvas(w: number, h: number) {
+export function newCanvas(w: number, h: number) {
   const c = document.createElement("canvas");
   c.width = Math.max(1, Math.round(w));
   c.height = Math.max(1, Math.round(h));
@@ -40,14 +40,14 @@ function memo(key: string, w: number, h: number, paint: (g: Ctx, w: number, h: n
 
 // Ruído suave (value noise) que se repete sem emenda — base de nuvens, névoa e água.
 let lat: Float32Array | null = null;
-function lattice() {
+export function lattice() {
   if (!lat) {
     lat = new Float32Array(65536);
     for (let i = 0; i < 65536; i++) lat[i] = rand(i * 0.618 + 0.5);
   }
   return lat;
 }
-function vnoise(T: Float32Array, x: number, y: number, px: number, py: number, s: number) {
+export function vnoise(T: Float32Array, x: number, y: number, px: number, py: number, s: number) {
   const xi = Math.floor(x);
   const yi = Math.floor(y);
   let fx = x - xi;
@@ -66,7 +66,7 @@ function vnoise(T: Float32Array, x: number, y: number, px: number, py: number, s
   return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
 }
 /** Várias camadas de ruído somadas (detalhe grande + pequeno). */
-function fbm(x: number, y: number, px: number, py: number, oct: number, seed: number) {
+export function fbm(x: number, y: number, px: number, py: number, oct: number, seed: number) {
   const T = lattice();
   let s = 0;
   let a = 0.5;
@@ -137,7 +137,7 @@ function hTile(ctx: Ctx, img: HTMLCanvasElement, shift: number, y: number, tileW
 }
 
 /** Brilho grande e macio (queda longa, como luz no ar), 256px. */
-function soft(hue: number, sat: number, l: number) {
+export function soft(hue: number, sat: number, l: number) {
   return memo(`soft|${Math.round(hue)}|${sat}|${l}`, 256, 256, (g) => {
     const gr = g.createRadialGradient(128, 128, 0, 128, 128, 128);
     for (let i = 0; i <= 14; i++) {
@@ -163,14 +163,14 @@ function blit(ctx: Ctx, img: HTMLCanvasElement, x: number, y: number, rx: number
 const pxScale = (ctx: Ctx) => Math.min(2, Math.max(1, Math.round(ctx.getTransform().a * 2) / 2));
 
 // ---------- Montanhas (cristas com ruído "serrilhado") ----------
-interface Ridge {
+export interface Ridge {
   base: number;
   amp: number;
   seed: number;
   freq: number;
   sharp: number;
 }
-function ridgeH(u: number, r: Ridge) {
+export function ridgeH(u: number, r: Ridge) {
   const T = lattice();
   let s = 0;
   let a = 0.5;
@@ -208,7 +208,7 @@ function rangePath(w: number, h: number, r: Ridge) {
   });
 }
 /** Pinheiro em silhueta (andares de galhos). */
-function pine(p: Path2D, x: number, y: number, th: number) {
+export function pine(p: Path2D, x: number, y: number, th: number) {
   const tiers = 5;
   const wd = th * 0.3;
   const yy = (k: number) => y - th + (th * 0.88 * k) / tiers;
@@ -248,12 +248,12 @@ function stratus(u: number, v: number) {
   const n = fbm(u * 8, v * 4, 8, 4, 5, 21);
   return smooth(0, 0.32, n + env * (0.2 + 0.8 * cover) - 0.92) * (0.55 + 0.45 * n);
 }
-const stratusMask = () => pixelMap("stratus", 512, 128, stratus);
+export const stratusMask = () => pixelMap("stratus", 512, 128, stratus);
 /** Só a parte de baixo das nuvens (onde a luz do sol nascente bate). */
 const stratusUnder = () =>
   pixelMap("stratusU2", 512, 128, (u, v) =>
     stratus(u, v) * (0.25 + 0.75 * smooth(0.35, 0.85, v)) * (1 - 0.6 * Math.min(1, stratus(u, v + 0.06) * 1.5)));
-const mistMask = () =>
+export const mistMask = () =>
   pixelMap("mist", 512, 96, (u, v) => {
     const env = Math.pow(Math.sin(Math.PI * v), 2);
     return env * (0.2 + 0.95 * smooth(0.3, 0.75, fbm(u * 5, v * 2, 5, 2, 4, 31)));
