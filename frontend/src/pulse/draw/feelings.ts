@@ -878,7 +878,7 @@ function paintReeds(g: G, W: number, H: number) {
 
 // =====================================================================================
 /** Carinho: frases gentis, uma por balão (sem repetir numa sessão). */
-const KIND = [
+export const KIND = [
   "Você é especial",
   "Adoro você",
   "Te admiro muito",
@@ -891,7 +891,7 @@ const KIND = [
   "Você merece carinho",
 ];
 
-const BALLOON_FONT = '"Nunito Variable", Nunito, ui-rounded, "Segoe UI", system-ui, sans-serif';
+export const BALLOON_FONT = '"Nunito Variable", Nunito, ui-rounded, "Segoe UI", system-ui, sans-serif';
 
 /** Começos de cada inspiração (quando a respiração sai do vazio), a partir de f.breathAt. */
 let cycleMemo: { key: string; starts: number[]; period: number } | null = null;

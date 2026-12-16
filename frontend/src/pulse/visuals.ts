@@ -6,6 +6,8 @@ import { anchor, bubble, constellation, ember, thread, tide } from "./draw/calm"
 import { rain, glass, fog, horizon, night, recharge, sunrise } from "./draw/body";
 import { sunriseField, sunriseLake, sunriseSea } from "./draw/morning";
 import { nightAurora, nightCabin, nightSea } from "./draw/night";
+import { careBubbles, careLetter, careSand } from "./draw/care";
+import { joyButterflies, joyKites, joyRainbow } from "./draw/joy";
 import type { Draw } from "./draw/core";
 import type { PostFx } from "./draw/post";
 import { bloom, fireflies, fireworks, heart, hug, lanterns, mountain } from "./draw/feelings";
@@ -42,8 +44,14 @@ const list: Visual[] = [
   { id: "nightCabin", name: "Chalé", draw: nightCabin, fx: { bokeh: 0.3 } },
   { id: "nightAurora", name: "Aurora", draw: nightAurora, fx: { bokeh: 0.3 } },
   { id: "bloom", name: "Flor", draw: bloom },
+  { id: "joyRainbow", name: "Arco-íris", draw: joyRainbow },
+  { id: "joyKites", name: "Pipas", draw: joyKites },
+  { id: "joyButterflies", name: "Borboletas", draw: joyButterflies },
   { id: "lanterns", name: "Lanternas", draw: lanterns },
   { id: "hug", name: "Balões", draw: hug },
+  { id: "careBubbles", name: "Bolhas", draw: careBubbles },
+  { id: "careSand", name: "Areia", draw: careSand },
+  { id: "careLetter", name: "Cartinha", draw: careLetter },
   { id: "heart", name: "Coração", draw: heart },
   { id: "fireflies", name: "Vaga-lumes", draw: fireflies },
   { id: "fireworks", name: "Fogos", draw: fireworks },

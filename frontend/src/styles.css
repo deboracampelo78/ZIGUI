@@ -409,3 +409,23 @@ input, textarea { font: inherit; color: var(--text); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Fim do Pulso: frase de despedida grande sobre a cena (some sozinha ou com um toque) */
+.pulse__closing {
+  position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 32px;
+  border: 0; cursor: pointer; font: inherit; color: #fff;
+  background: radial-gradient(ellipse at center, rgba(10, 8, 24, 0.6) 0%, rgba(10, 8, 24, 0.45) 60%, rgba(10, 8, 24, 0.35) 100%);
+  animation: closing-veil 900ms ease both;
+}
+.pulse__closing span {
+  max-width: 18ch; text-align: center; text-wrap: balance;
+  font-size: clamp(1.8rem, 8vw, 3rem); font-weight: 800; line-height: 1.2; letter-spacing: 0.01em;
+  text-shadow: 0 2px 24px rgba(0, 0, 0, 0.65), 0 0 2px rgba(0, 0, 0, 0.4);
+  animation: closing-text 1.6s cubic-bezier(0.2, 0.7, 0.2, 1) 200ms both;
+}
+@keyframes closing-veil { from { opacity: 0; } to { opacity: 1; } }
+@keyframes closing-text {
+  from { opacity: 0; transform: translateY(14px) scale(0.96); letter-spacing: 0.08em; }
+  to { opacity: 1; transform: none; letter-spacing: 0.01em; }
+}
+@media (prefers-reduced-motion: reduce) { .pulse__closing, .pulse__closing span { animation: none; } }

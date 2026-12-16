@@ -255,22 +255,46 @@ export const SCAPES: Record<string, ScapeBuilder> = {
   },
 
   /**
-   * Chuva que acalma: SÓ gotas caindo na água (sem chiado, sem pad, sem fundo). Cada gota é
-   * uma bolhinha ressonante ("plip": seno com subida rápida de tom em 20–40 ms); tom, volume e
-   * lado variam (gerador com semente). De vez em quando um "plop" mais grave. Mais gotas na
-   * inspiração, menos na expiração; calmo, nunca tempestade.
+   * Chuva que acalma: chuva calma caindo num lago (a única paisagem com um leve fundo de
+   * ruído, porque a usuária pediu chuva de verdade — mas escuro e baixinho, nada de chiado).
+   * 1) Fundo: chuva distante = ruído rosa ESCURO (passa-alta 150 Hz, passa-baixa ~1,8–2,3 kHz)
+   *    com ondas lentas de volume, bem baixo por baixo das gotas.
+   * 2) "Patter": muitas micro-gotinhas tonais (1,5–3,5 kHz, curtíssimas, bem baixinhas,
+   *    espalhadas no estéreo) — é o que soa como chuva batendo na água.
+   * 3) Gotas próximas mais claras (o "plip/plop" tonal), mais raras.
+   * Respiração: um pouco mais de chuva na inspiração, mais mansa na expiração; ao longo do
+   * Pulso a chuva vai acalmando. Nada áspero acima de ~4 kHz.
    */
   rain: (k) => {
     const rnd = seeded(20251213);
-    const spots = [-0.75, -0.4, -0.1, 0.2, 0.5, 0.8].map((x) => k.pan(x));
-    let b = 0;
-    k.every(0.09, 0.22, (when) => {
-      if (rnd() > 0.42 + 0.5 * b) return; // ~3–6 gotas/s seguindo a respiração
-      waterDrop(k, when + rnd() * 0.05, { deep: rnd() < 0.07, dest: spots[Math.floor(rnd() * spots.length)], rnd });
+    const r = (a: number, b: number) => a + rnd() * (b - a);
+    const spots = [-0.8, -0.5, -0.2, 0.1, 0.4, 0.7].map((x) => k.pan(x));
+    const spot = () => spots[Math.floor(rnd() * spots.length)];
+    // 1) Fundo de chuva distante, escuro e baixo.
+    const bed = k.gain(0.07);
+    const dark = k.filter("lowpass", 2000, 0.5, k.filter("lowpass", 2200, 0.5, bed));
+    k.noise("pink", k.filter("highpass", 150, 0.5, dark));
+    k.lfo(0.05, 0.015, bed.gain);
+    // 2) Patter: micro-gotinhas tonais na superfície da água.
+    let b = 0, ease = 1;
+    k.every(0.025, 0.07, (when) => {
+      if (rnd() > (0.5 + 0.4 * b) * ease) return; // ~10–25 por segundo
+      const f = r(1500, 3500);
+      k.tone(f, when + rnd() * 0.02, { dest: spot(), gain: r(0.008, 0.028), attack: 0.001, decay: r(0.012, 0.028), glideTo: f * r(1.15, 1.4), glideTime: 0.01 });
+    });
+    // 3) Gotas próximas, mais claras e raras.
+    k.every(0.3, 0.8, (when) => {
+      if (rnd() > (0.45 + 0.3 * b) * ease) return; // ~1–2 por segundo
+      waterDrop(k, when + rnd() * 0.05, { deep: rnd() < 0.12, gain: 0.35, dest: spot(), rnd });
     });
     return {
       breathDepth: 0.1,
-      update: (bb) => { b = bb; },
+      update(bb, _t, p, when) {
+        b = bb;
+        ease = 1 - 0.3 * p;
+        k.set(bed.gain, (0.055 + 0.03 * bb) * (1 - 0.25 * p), when, 0.5);
+        k.set(dark.frequency, 1800 + 500 * bb, when, 0.5);
+      },
     };
   },
 
@@ -598,7 +622,7 @@ export const SCAPES: Record<string, ScapeBuilder> = {
  * copo — medidas pelo pico, já que são sons curtinhos).
  */
 const LEVELS: Record<string, number> = {
-  racing: 2, anxious: 0.58, panic: 0.87, angry: 0.8, overwhelmed: 1.9, breathe: 2.2, rain: 1.6, morning: 2,
+  racing: 2, anxious: 0.58, panic: 0.87, angry: 0.8, overwhelmed: 1.9, breathe: 2.2, rain: 6, morning: 2,
   tired: 1.6, eyes: 2.2, sleep: 1.4, headache: 0.69, hungry: 2, low: 2, cheer: 2, courage: 2.7,
   longing: 2, selfcare: 2.3, love: 1.8, gratitude: 2.8, switch: 1.1, focus: 0.55, creative: 2.6,
   decide: 0.69, meditate: 1.03,

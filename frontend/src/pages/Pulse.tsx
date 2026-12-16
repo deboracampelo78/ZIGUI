@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 
 import Mascot from "../brand/Mascot";
@@ -52,6 +53,9 @@ function GiftToast() {
   );
 }
 
+/** Quanto tempo a frase de despedida fica na tela antes do check-in. */
+const CLOSING_MS = 5000;
+
 const sceneKey = (state: string) => `zigui:v1:scene:${state}`;
 
 /** Última cena escolhida para esta situação (lembrada neste aparelho). */
@@ -83,13 +87,21 @@ function PulseRun({ config, again, gift = false }: { config: StateConfig; again:
   const total = totalSeconds(rhythm);
   const breathAt = useMemo(() => (s: number) => breathLevel(rhythm, s), [rhythm]);
 
-  const [stage, setStage] = useState<"run" | "checkin">("run");
+  // run → closing (frase de despedida sobre a cena, alguns segundos) → checkin
+  const [stage, setStage] = useState<"run" | "closing" | "checkin">("run");
   const zigui = useZiguiSession("pulse", config.id, total);
   const timer = useTimer(total, () => {
     zigui.finish(total, true);
     tap([30, 60, 30]);
-    setStage("checkin");
+    setStage("closing");
   });
+
+  // A frase de despedida fica alguns segundos (ou até um toque) e depois vem o check-in.
+  useEffect(() => {
+    if (stage !== "closing") return;
+    const id = window.setTimeout(() => setStage("checkin"), CLOSING_MS);
+    return () => window.clearTimeout(id);
+  }, [stage]);
 
   const t = timer.elapsed;
   const { index: phaseIndex, phase } = phaseAt(rhythm, t);
@@ -104,7 +116,7 @@ function PulseRun({ config, again, gift = false }: { config: StateConfig; again:
   // Som ambiente desta situação: começa sozinho e acompanha a respiração.
   const sound = useSoundscape({
     stateId: config.id, t, total, breathAt, phaseIndex, phaseTo: phase.to,
-    running: timer.running, ended: stage === "checkin",
+    running: timer.running || stage === "closing", ended: stage === "checkin",
   });
 
   /** Abre "Enviar". Durante o Pulso, pausa enquanto a janela está aberta e retoma ao fechar. */
@@ -145,11 +157,18 @@ function PulseRun({ config, again, gift = false }: { config: StateConfig; again:
           total={total}
           breathAt={breathAt}
           colors={config.colors}
-          running={timer.running}
+          running={timer.running || stage === "closing"}
           label={`${visual.name}: visual guiando a respiração`}
         />
       }
     >
+      {stage === "closing" &&
+        createPortal(
+          <button className="pulse__closing" onClick={() => setStage("checkin")} aria-live="polite">
+            <span>{config.closing}</span>
+          </button>,
+          document.body,
+        )}
       <TimeBar elapsed={t} total={total} />
       {gift && <GiftToast />}
       <div className="pulse__meta">
@@ -166,7 +185,7 @@ function PulseRun({ config, again, gift = false }: { config: StateConfig; again:
       )}
 
       <p className={`pulse__cue ${phase.to > 0.5 ? "is-in" : "is-out"}`} aria-live="polite">
-        {timer.running ? phase.cue : "Pausado"}
+        {stage === "closing" ? "" : timer.running ? phase.cue : "Pausado"}
       </p>
 
       {scenes.length > 1 && (
