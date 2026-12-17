@@ -7,11 +7,11 @@ import { exhale, hold, inhale, RHYTHMS, rhythm, type Rhythm } from "./pulse/rhyt
 
 export type GroupId = "calm" | "body" | "feelings" | "mind";
 
-export const GROUPS: { id: GroupId; label: string }[] = [
-  { id: "calm", label: "Acalmar" },
-  { id: "body", label: "Corpo" },
-  { id: "feelings", label: "Sentimentos" },
-  { id: "mind", label: "Foco & mente" },
+export const GROUPS: { id: GroupId; label: string; emoji: string }[] = [
+  { id: "calm", label: "Acalmar", emoji: "🌊" },
+  { id: "body", label: "Corpo", emoji: "🌿" },
+  { id: "feelings", label: "Sentimentos", emoji: "💛" },
+  { id: "mind", label: "Foco & mente", emoji: "✨" },
 ];
 
 export interface StateConfig {
@@ -289,3 +289,30 @@ export const CHECKINS: { id: ZiguiCheckin; label: string; reply: string }[] = [
   { id: "same", label: "Igual", reply: "Tudo bem. Às vezes um segundo ZIGUI ajuda — ou só um copo d’água." },
   { id: "ready", label: "Pronto para seguir", reply: "Bora. Contexto limpo, próximo passo." },
 ];
+
+/** Cenas que a pessoa pode escolher nesta situação (a 1ª é a padrão). */
+export const scenesOf = (config: StateConfig): string[] => config.scenes ?? [config.visual];
+
+/** Parâmetro da URL com a cena escolhida antes de abrir o ZIGUI. */
+export const SCENE_PARAM = "cena";
+
+const sceneKey = (state: string) => `zigui:v1:scene:${state}`;
+
+/** Última cena escolhida para esta situação (lembrada neste aparelho). */
+export function savedScene(state: string, scenes: string[]): string {
+  try {
+    const v = window.localStorage.getItem(sceneKey(state));
+    if (v && scenes.includes(v)) return v;
+  } catch {
+    /* sem localStorage */
+  }
+  return scenes[0];
+}
+
+export function saveScene(state: string, id: string) {
+  try {
+    window.localStorage.setItem(sceneKey(state), id);
+  } catch {
+    /* ignore */
+  }
+}

@@ -3,7 +3,6 @@ import { createPortal } from "react-dom";
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 
 import Mascot from "../brand/Mascot";
-import CheckinDone from "../components/CheckinDone";
 import { useSheet } from "../components/Sheets";
 import FocusShell, { TimeBar } from "../components/FocusShell";
 import { tap } from "../components/ui";
@@ -14,12 +13,13 @@ import { breathLevel, cycleLength, phaseAt, totalSeconds } from "../pulse/rhythm
 import { useSoundscape } from "../pulse/sound/useSoundscape";
 import { VISUALS } from "../pulse/visuals";
 import { GIFT_PARAM } from "../share";
-import { DEFAULT_PULSE_STATE, parseState, pathFor, stateConfig, type StateConfig } from "../zigui";
+import {
+  DEFAULT_PULSE_STATE, parseState, pathFor, savedScene, SCENE_PARAM, scenesOf, stateConfig, type StateConfig,
+} from "../zigui";
 
 export default function Pulse() {
   const [params, setParams] = useSearchParams();
   const config = stateConfig(parseState(params.get("estado")));
-  const [round, setRound] = useState(0); // "Fazer outro" reinicia tudo
   // Chegou por um link enviado por alguém: começa direto, com um aviso rápido por cima.
   const [gift] = useState(() => params.has(GIFT_PARAM));
   useEffect(() => {
@@ -35,10 +35,10 @@ export default function Pulse() {
   }
   return (
     <PulseRun
-      key={`${config.id}-${round}`}
+      key={config.id}
       config={config}
-      gift={gift && round === 0}
-      again={() => setRound((r) => r + 1)}
+      gift={gift}
+      chosen={params.get(SCENE_PARAM)}
     />
   );
 }
@@ -56,39 +56,23 @@ function GiftToast() {
 /** Quanto tempo a frase de despedida fica na tela antes do check-in. */
 const CLOSING_MS = 5000;
 
-const sceneKey = (state: string) => `zigui:v1:scene:${state}`;
-
-/** Última cena escolhida para esta situação (lembrada neste aparelho). */
-function savedScene(state: string, scenes: string[]): string {
-  try {
-    const v = window.localStorage.getItem(sceneKey(state));
-    if (v && scenes.includes(v)) return v;
-  } catch {
-    /* sem localStorage */
-  }
-  return scenes[0];
-}
-
-function saveScene(state: string, id: string) {
-  try {
-    window.localStorage.setItem(sceneKey(state), id);
-  } catch {
-    /* ignore */
-  }
-}
-
-function PulseRun({ config, again, gift = false }: { config: StateConfig; again: () => void; gift?: boolean }) {
+function PulseRun({ config, gift = false, chosen }: {
+  config: StateConfig; gift?: boolean; chosen: string | null;
+}) {
   const navigate = useNavigate();
   const openSheet = useSheet();
   const { rhythm } = config;
-  const scenes = (config.scenes ?? [config.visual]).filter((id) => VISUALS[id]);
-  const [scene, setScene] = useState(() => savedScene(config.id, scenes));
+  // A cena é escolhida ANTES de abrir (tela inicial); sem escolha, usa a última deste aparelho.
+  const [scene] = useState(() => {
+    const scenes = scenesOf(config).filter((id) => VISUALS[id]);
+    return chosen && scenes.includes(chosen) ? chosen : savedScene(config.id, scenes);
+  });
   const visual = VISUALS[scene] ?? VISUALS[config.visual];
   const total = totalSeconds(rhythm);
   const breathAt = useMemo(() => (s: number) => breathLevel(rhythm, s), [rhythm]);
 
-  // run → closing (frase de despedida sobre a cena, alguns segundos) → checkin
-  const [stage, setStage] = useState<"run" | "closing" | "checkin">("run");
+  // run → closing (frase de despedida sobre a cena, alguns segundos) → volta para o início
+  const [stage, setStage] = useState<"run" | "closing">("run");
   const zigui = useZiguiSession("pulse", config.id, total);
   const timer = useTimer(total, () => {
     zigui.finish(total, true);
@@ -96,12 +80,12 @@ function PulseRun({ config, again, gift = false }: { config: StateConfig; again:
     setStage("closing");
   });
 
-  // A frase de despedida fica alguns segundos (ou até um toque) e depois vem o check-in.
+  // A frase de despedida fica alguns segundos (ou até um toque) e depois volta para o início, sem perguntas.
   useEffect(() => {
     if (stage !== "closing") return;
-    const id = window.setTimeout(() => setStage("checkin"), CLOSING_MS);
+    const id = window.setTimeout(() => navigate("/"), CLOSING_MS);
     return () => window.clearTimeout(id);
-  }, [stage]);
+  }, [stage, navigate]);
 
   const t = timer.elapsed;
   const { index: phaseIndex, phase } = phaseAt(rhythm, t);
@@ -116,7 +100,7 @@ function PulseRun({ config, again, gift = false }: { config: StateConfig; again:
   // Som ambiente desta situação: começa sozinho e acompanha a respiração.
   const sound = useSoundscape({
     stateId: config.id, t, total, breathAt, phaseIndex, phaseTo: phase.to,
-    running: timer.running || stage === "closing", ended: stage === "checkin",
+    running: timer.running || stage === "closing", ended: false,
   });
 
   /** Abre "Enviar". Durante o Pulso, pausa enquanto a janela está aberta e retoma ao fechar. */
@@ -127,18 +111,10 @@ function PulseRun({ config, again, gift = false }: { config: StateConfig; again:
     openSheet({ kind: "share", config, onClose: wasRunning ? timer.resume : undefined });
   }
 
+  /** Encerrar antes do fim: guarda o que foi feito e volta direto para o início. */
   function end() {
-    const done = timer.stop();
-    if (zigui.finish(done, false)) setStage("checkin");
-    else navigate("/");
-  }
-
-  if (stage === "checkin") {
-    return (
-      <FocusShell title={config.label}>
-        <CheckinDone onCheckin={(checkin) => zigui.update({ checkin })} again={again} note={config.note} onShare={share} gift={gift} />
-      </FocusShell>
-    );
+    zigui.finish(timer.stop(), false);
+    navigate("/");
   }
 
   const breathNo = Math.min(rhythm.cycles, Math.floor(t / cycleLength(rhythm)) + 1);
@@ -164,7 +140,7 @@ function PulseRun({ config, again, gift = false }: { config: StateConfig; again:
     >
       {stage === "closing" &&
         createPortal(
-          <button className="pulse__closing" onClick={() => setStage("checkin")} aria-live="polite">
+          <button className="pulse__closing" onClick={() => navigate("/")} aria-live="polite">
             <span>{config.closing}</span>
           </button>,
           document.body,
@@ -187,26 +163,6 @@ function PulseRun({ config, again, gift = false }: { config: StateConfig; again:
       <p className={`pulse__cue ${phase.to > 0.5 ? "is-in" : "is-out"}`} aria-live="polite">
         {stage === "closing" ? "" : timer.running ? phase.cue : "Pausado"}
       </p>
-
-      {scenes.length > 1 && (
-        <div className="scenes" role="radiogroup" aria-label="Escolha a cena">
-          {scenes.map((id) => (
-            <button
-              key={id}
-              role="radio"
-              aria-checked={id === scene}
-              className={`scene-chip${id === scene ? " is-on" : ""}`}
-              onClick={() => {
-                tap(8);
-                setScene(id);
-                saveScene(config.id, id);
-              }}
-            >
-              {VISUALS[id].name}
-            </button>
-          ))}
-        </div>
-      )}
 
       <div className="controls">
         {timer.running ? (

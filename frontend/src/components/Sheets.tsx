@@ -6,6 +6,7 @@ import { useAuth } from "../session/userSession";
 import Mascot from "../brand/Mascot";
 import type { StateConfig } from "../zigui";
 import InstallSheet from "./InstallSheet";
+import ScenePicker from "./ScenePicker";
 import ShareContentView from "./ShareSheet";
 import { Avatar, PlanBadge } from "./ui";
 
@@ -14,6 +15,7 @@ type SheetRequest = (
   | { kind: "pro"; feature: string }
   | { kind: "share"; config: StateConfig }
   | { kind: "install" }
+  | { kind: "scene"; config: StateConfig; onPick: (scene: string) => void }
 ) & { onClose?: () => void };
 
 const SheetContext = createContext<(req: SheetRequest) => void>(() => undefined);
@@ -22,7 +24,7 @@ const SheetContext = createContext<(req: SheetRequest) => void>(() => undefined)
 export const useSheet = () => useContext(SheetContext);
 
 const sheetLabel = (req: SheetRequest) =>
-  req.kind === "account" ? "Conta" : req.kind === "pro" ? req.feature : req.kind === "install" ? "Baixar no celular" : "Enviar ZIGUI";
+  req.kind === "account" ? "Conta" : req.kind === "pro" ? req.feature : req.kind === "install" ? "Baixar no celular" : req.kind === "scene" ? "Escolha a cena" : "Enviar ZIGUI";
 
 export function SheetProvider({ children }: { children: ReactNode }) {
   const [req, setReq] = useState<SheetRequest | null>(null);
@@ -41,6 +43,15 @@ export function SheetProvider({ children }: { children: ReactNode }) {
           {req.kind === "pro" && <ProContent feature={req.feature} onDone={close} />}
           {req.kind === "share" && <ShareContentView config={req.config} />}
           {req.kind === "install" && <InstallSheet onDone={close} />}
+          {req.kind === "scene" && (
+            <ScenePicker
+              config={req.config}
+              onPick={(scene) => {
+                setReq(null); // escolheu: fecha sem chamar onClose (não é "desistir")
+                req.onPick(scene);
+              }}
+            />
+          )}
         </Sheet>
       )}
     </SheetContext.Provider>
